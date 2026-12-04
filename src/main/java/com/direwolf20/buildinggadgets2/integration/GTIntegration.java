@@ -263,17 +263,13 @@ public final class GTIntegration {
         if (tag.contains(KEY_CONNECTIONS)) {
             int connections = tag.getInt(KEY_CONNECTIONS);
             for (Direction side : DIRECTIONS) {
-                if ((connections & (1 << side.ordinal())) != 0) {
-                    pipe.setConnection(side, true, false);
-                }
+                pipe.setConnection(side, (connections & (1 << side.ordinal())) != 0, false);
             }
         }
         if (tag.contains(KEY_BLOCKED)) {
             int blocked = tag.getInt(KEY_BLOCKED);
             for (Direction side : DIRECTIONS) {
-                if ((blocked & (1 << side.ordinal())) != 0) {
-                    pipe.setBlocked(side, true);
-                }
+                pipe.setBlocked(side, (blocked & (1 << side.ordinal())) != 0);
             }
         }
         if (tag.contains(KEY_COVERS, Tag.TAG_LIST)) {
@@ -290,19 +286,25 @@ public final class GTIntegration {
             if (id == null) continue;
             CoverDefinition def = GTRegistries.COVERS.get(id);
             if (def == null || !coverable.canPlaceCoverOnSide(def, side)) continue;
+            if (!def.createCoverBehavior(coverable, side).canAttach()) continue;
 
             ItemStack coverStack = ItemStack.of(entry.getCompound(KEY_COVER_ITEM));
             if (coverStack.isEmpty()) continue;
 
-            if (player != null && !player.isCreative()) {
-                List<ItemStack> req = new ArrayList<>(1);
+            boolean consumeItem = player != null && !player.isCreative();
+            List<ItemStack> req = null;
+            if (consumeItem) {
+                req = new ArrayList<>(1);
                 req.add(coverStack.copy());
-                if (!BuildingUtils.removeStacksFromInventory(player, req, false, boundPos, boundDir)) {
+                if (!BuildingUtils.removeStacksFromInventory(player, req, true, boundPos, boundDir)) {
                     continue;
                 }
             }
 
             if (coverable.placeCoverOnSide(side, coverStack, def, player)) {
+                if (consumeItem) {
+                    BuildingUtils.removeStacksFromInventory(player, req, false, boundPos, boundDir);
+                }
                 CoverBehavior placed = coverable.getCoverAtSide(side);
                 if (placed != null && entry.contains(KEY_COVER_DATA, Tag.TAG_BYTE_ARRAY)) {
                     var value = JavaValueOps.INSTANCE.fromBytes(entry.getByteArray(KEY_COVER_DATA));

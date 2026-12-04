@@ -17,6 +17,7 @@ import appeng.api.features.GridLinkables;
 import appeng.api.features.IGridLinkableHandler;
 import appeng.api.implementations.blockentities.IWirelessAccessPoint;
 import appeng.api.networking.IGrid;
+import appeng.api.networking.IGridNode;
 import appeng.api.networking.security.IActionSource;
 import appeng.api.stacks.AEFluidKey;
 import appeng.api.stacks.AEItemKey;
@@ -24,12 +25,37 @@ import appeng.api.storage.MEStorage;
 import appeng.blockentity.networking.WirelessAccessPointBlockEntity;
 import org.jetbrains.annotations.Nullable;
 
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import java.util.Iterator;
 import java.util.List;
 
 public class AE2Methods {
 
     public static final IGridLinkableHandler LINKABLE_HANDLER = new LinkableHandler();
+
+    // GTO AE2 15.2611.26+ WirelessSignalHooks bridge (published Maven artifact is 15.2611.25)
+    private static final @Nullable MethodHandle SIGNAL_GET;
+    private static final @Nullable MethodHandle SIGNAL_IS_GRID_BLOCKED;
+    private static final @Nullable MethodHandle SIGNAL_IS_NODE_BLOCKED;
+
+    static {
+        MethodHandle get = null, gridBlocked = null, nodeBlocked = null;
+        try {
+            var lookup = MethodHandles.publicLookup();
+            Class<?> hooks = Class.forName("com.gto.ae.hooks.WirelessSignalHooks");
+            Class<?> blocker = Class.forName("com.gto.ae.hooks.IWirelessSignalBlocker");
+            get = lookup.findStatic(hooks, "get", MethodType.methodType(blocker));
+            gridBlocked = lookup.findVirtual(blocker, "isGridBlocked", MethodType.methodType(boolean.class, Level.class, IGrid.class));
+            nodeBlocked = lookup.findVirtual(blocker, "isBlocked", MethodType.methodType(boolean.class, Level.class, IGridNode.class));
+        } catch (ReflectiveOperationException ignored) {
+            // AE2 build does not include GTO WirelessSignalHooks; treat wireless signals as unblocked.
+        }
+        SIGNAL_GET = get;
+        SIGNAL_IS_GRID_BLOCKED = gridBlocked;
+        SIGNAL_IS_NODE_BLOCKED = nodeBlocked;
+    }
 
     private record GridAccess(MEStorage storage, IActionSource source) {}
 
@@ -68,6 +94,7 @@ public class AE2Methods {
         if (!(blockEntity instanceof IWirelessAccessPoint accessPoint)) return null;
         IGrid grid = accessPoint.getGrid();
         if (grid == null || !grid.getEnergyService().isNetworkPowered()) return null;
+        if (isGridSignalBlocked(player.level(), grid)) return null;
 
         // Check bound access point first, then any other active WAP on the same ME grid
         IWirelessAccessPoint activeWap = isWithinWapRange(player, accessPoint, grid) ? accessPoint : findActiveWap(player, grid);
@@ -76,14 +103,38 @@ public class AE2Methods {
         return new GridAccess(grid.getStorageService().getInventory(), IActionSource.ofPlayer(player, activeWap));
     }
 
+    private static boolean isGridSignalBlocked(Level level, IGrid grid) {
+        if (SIGNAL_GET == null) return false;
+        try {
+            Object blocker = SIGNAL_GET.invoke();
+            return (boolean) SIGNAL_IS_GRID_BLOCKED.invoke(blocker, level, grid);
+        } catch (Throwable ignored) {
+            // Degrade gracefully if hook invocation fails unexpectedly.
+            return false;
+        }
+    }
+
+    private static boolean isNodeSignalBlocked(Level level, @Nullable IGridNode node) {
+        if (SIGNAL_GET == null) return false;
+        try {
+            Object blocker = SIGNAL_GET.invoke();
+            return (boolean) SIGNAL_IS_NODE_BLOCKED.invoke(blocker, level, node);
+        } catch (Throwable ignored) {
+            // Degrade gracefully if hook invocation fails unexpectedly.
+            return false;
+        }
+    }
+
     private static boolean isWithinWapRange(Player player, IWirelessAccessPoint wap, IGrid grid) {
         if (wap.getGrid() != grid || !wap.isActive()) return false;
+        if (isNodeSignalBlocked(player.level(), wap.getActionableNode())) return false;
         var loc = wap.getLocation();
         if (loc.getLevel() != player.level()) return false;
         var pos = loc.getPos();
-        double distSq = player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
+        // Match AE2 WirelessTerminalMenuHost#getWapSqDistance: origin-to-player distance strictly less than range
+        double distSq = player.distanceToSqr(pos.getX(), pos.getY(), pos.getZ());
         double range = wap.getRange();
-        return distSq <= range * range;
+        return distSq < range * range;
     }
 
     @Nullable
