@@ -68,10 +68,18 @@ public class PacketUpdateTemplateManager {
         GadgetNBT.setCopyUUID(targetStack); //This UUID will be used to determine if the copy/paste we are rendering from the cache is old or not.
         bg2Data.addToCopyPaste(targetUUID, buildList);
 
-        if (sourceStack.is(Registration.Redprint.get()) || targetStack.is(Registration.Redprint.get())) { //If we are reading or writing to a redprint, also copy the TEMap Data
-            ArrayList<TagPos> teMap = bg2Data.peekTEMap(sourceUUID);
-            ArrayList<TagPos> copiedMap = new ArrayList<>(Objects.requireNonNullElseGet(teMap, ArrayList::new)); //Put a blank TEMap there if we don't have one
+        ArrayList<TagPos> teMap = bg2Data.peekTEMap(sourceUUID);
+        if (teMap != null && !teMap.isEmpty()) {
+            ArrayList<TagPos> copiedMap = new ArrayList<>(teMap.size());
+            for (TagPos tp : teMap) {
+                copiedMap.add(new TagPos(tp.tag.copy(), tp.pos));
+            }
             bg2Data.addToTEMap(targetUUID, copiedMap);
+        } else if (sourceStack.is(Registration.Redprint.get()) || targetStack.is(Registration.Redprint.get())) {
+            bg2Data.addToTEMap(targetUUID, new ArrayList<>());
+        } else {
+            // Clear stale GT/TE config on target when source template has none
+            bg2Data.getTEMap(targetUUID);
         }
 
         if (sourceStack.is(Registration.Redprint.get())) {

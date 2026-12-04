@@ -173,14 +173,6 @@ public class AE2Methods {
         }
     }
 
-    public static long countItemsInAE2(DimBlockPos boundInventory, Player player, ItemStack itemStack) {
-        GridAccess access = resolveGrid(boundInventory, player);
-        if (access == null) return 0L;
-        AEItemKey itemKey = AEItemKey.of(itemStack);
-        if (itemKey == null) return 0L;
-        return access.storage.extract(itemKey, Integer.MAX_VALUE, Actionable.SIMULATE, access.source);
-    }
-
     public static void checkAE2ForFluids(DimBlockPos boundInventory, Player player, FluidStack fluidStack, boolean simulate) {
         checkAE2ForFluids(resolveGrid(boundInventory, player), fluidStack, simulate);
     }

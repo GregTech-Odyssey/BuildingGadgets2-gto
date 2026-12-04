@@ -35,7 +35,6 @@ import com.gto.datasynclib.network.DataSyncNetwork;
 import com.suried.gtoutils.schedule.Schedulers;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
@@ -83,6 +82,53 @@ public final class GTIntegration {
         var tag = new CompoundTag();
         tag.putInt(TAG_CABLE_CONNECT_MASK, connectionMask);
         return tag;
+    }
+
+    /// Rotate GT copy configuration 90 degrees clockwise around Y axis
+
+    public static CompoundTag rotateCopyConfigClockwise90(CompoundTag source) {
+        var tag = source.copy();
+        if (tag.contains(TAG_CABLE_CONNECT_MASK)) {
+            tag.putInt(TAG_CABLE_CONNECT_MASK, rotateMaskClockwise90(tag.getInt(TAG_CABLE_CONNECT_MASK)));
+        }
+        if (tag.contains(KEY_FRONT_FACING)) {
+            tag.putByte(KEY_FRONT_FACING, (byte) rotateDirClockwise90(DIRECTIONS[tag.getByte(KEY_FRONT_FACING)]).ordinal());
+        }
+        if (tag.contains(KEY_ITEM_OUT_FACE)) {
+            tag.putByte(KEY_ITEM_OUT_FACE, (byte) rotateDirClockwise90(DIRECTIONS[tag.getByte(KEY_ITEM_OUT_FACE)]).ordinal());
+        }
+        if (tag.contains(KEY_FLUID_OUT_FACE)) {
+            tag.putByte(KEY_FLUID_OUT_FACE, (byte) rotateDirClockwise90(DIRECTIONS[tag.getByte(KEY_FLUID_OUT_FACE)]).ordinal());
+        }
+        if (tag.contains(KEY_CONNECTIONS)) {
+            tag.putInt(KEY_CONNECTIONS, rotateMaskClockwise90(tag.getInt(KEY_CONNECTIONS)));
+        }
+        if (tag.contains(KEY_BLOCKED)) {
+            tag.putInt(KEY_BLOCKED, rotateMaskClockwise90(tag.getInt(KEY_BLOCKED)));
+        }
+        if (tag.contains(KEY_COVERS, Tag.TAG_LIST)) {
+            ListTag covers = tag.getList(KEY_COVERS, Tag.TAG_COMPOUND);
+            for (int i = 0; i < covers.size(); i++) {
+                CompoundTag entry = covers.getCompound(i);
+                Direction side = DIRECTIONS[entry.getByte(KEY_COVER_SIDE)];
+                entry.putByte(KEY_COVER_SIDE, (byte) rotateDirClockwise90(side).ordinal());
+            }
+        }
+        return tag;
+    }
+
+    private static Direction rotateDirClockwise90(Direction dir) {
+        return dir.getAxis().isHorizontal() ? dir.getClockWise() : dir;
+    }
+
+    private static int rotateMaskClockwise90(int mask) {
+        int rotated = 0;
+        for (Direction side : DIRECTIONS) {
+            if ((mask & (1 << side.ordinal())) != 0) {
+                rotated |= 1 << rotateDirClockwise90(side).ordinal();
+            }
+        }
+        return rotated;
     }
 
     /// Capture GT configuration during Copy
@@ -187,7 +233,8 @@ public final class GTIntegration {
     /// Apply GT configuration or cable connections after placement
 
     public static void applyCopyConfig(ServerLevel level, BlockEntity be, CompoundTag tag,
-                                       @Nullable ServerPlayer player, @Nullable DimBlockPos boundPos, @Nullable Direction boundDir) {
+                                       @Nullable ServerPlayer player, boolean creativeOwner,
+                                       @Nullable DimBlockPos boundPos, @Nullable Direction boundDir) {
         if (tag.contains(TAG_CABLE_CONNECT_MASK) && be instanceof PipeBlockEntity<?, ?> pipe) {
             int mask = tag.getInt(TAG_CABLE_CONNECT_MASK);
             for (Direction side : DIRECTIONS) {
@@ -200,16 +247,17 @@ public final class GTIntegration {
         }
 
         if (be instanceof MetaMachineBlockEntity mbe) {
-            applyMachineConfig(mbe.getMetaMachine(), tag, player, boundPos, boundDir);
+            applyMachineConfig(mbe.getMetaMachine(), tag, player, creativeOwner, boundPos, boundDir);
             onBlockEntityRestored(level, mbe);
         } else if (be instanceof PipeBlockEntity<?, ?> pipe) {
-            applyPipeConfig(pipe, tag, player, boundPos, boundDir);
+            applyPipeConfig(pipe, tag, player, creativeOwner, boundPos, boundDir);
             onBlockEntityRestored(level, pipe);
         }
     }
 
     private static void applyMachineConfig(MetaMachine machine, CompoundTag tag,
-                                           @Nullable ServerPlayer player, @Nullable DimBlockPos boundPos, @Nullable Direction boundDir) {
+                                           @Nullable ServerPlayer player, boolean creativeOwner,
+                                           @Nullable DimBlockPos boundPos, @Nullable Direction boundDir) {
         if (tag.contains(KEY_FRONT_FACING) && machine.hasFrontFacing()) {
             Direction facing = DIRECTIONS[tag.getByte(KEY_FRONT_FACING)];
             if (machine.isFacingValid(facing)) {
@@ -249,12 +297,13 @@ public final class GTIntegration {
             if (tag.contains(KEY_FLUID_ALLOW_IN)) autoFluid.setAllowInputFromOutputSideFluids(tag.getBoolean(KEY_FLUID_ALLOW_IN));
         }
         if (tag.contains(KEY_COVERS, Tag.TAG_LIST)) {
-            applyCovers(machine.getCoverContainer(), tag.getList(KEY_COVERS, Tag.TAG_COMPOUND), player, boundPos, boundDir);
+            applyCovers(machine.getCoverContainer(), tag.getList(KEY_COVERS, Tag.TAG_COMPOUND), player, creativeOwner, boundPos, boundDir);
         }
     }
 
     private static void applyPipeConfig(PipeBlockEntity<?, ?> pipe, CompoundTag tag,
-                                        @Nullable ServerPlayer player, @Nullable DimBlockPos boundPos, @Nullable Direction boundDir) {
+                                        @Nullable ServerPlayer player, boolean creativeOwner,
+                                        @Nullable DimBlockPos boundPos, @Nullable Direction boundDir) {
         if (tag.contains(KEY_PAINT_COLOR)) {
             pipe.setPaintingColor(tag.getInt(KEY_PAINT_COLOR));
         }
@@ -274,12 +323,16 @@ public final class GTIntegration {
             }
         }
         if (tag.contains(KEY_COVERS, Tag.TAG_LIST)) {
-            applyCovers(pipe.getCoverContainer(), tag.getList(KEY_COVERS, Tag.TAG_COMPOUND), player, boundPos, boundDir);
+            applyCovers(pipe.getCoverContainer(), tag.getList(KEY_COVERS, Tag.TAG_COMPOUND), player, creativeOwner, boundPos, boundDir);
         }
     }
 
     private static void applyCovers(ICoverable coverable, ListTag covers,
-                                    @Nullable ServerPlayer player, @Nullable DimBlockPos boundPos, @Nullable Direction boundDir) {
+                                    @Nullable ServerPlayer player, boolean creativeOwner,
+                                    @Nullable DimBlockPos boundPos, @Nullable Direction boundDir) {
+        // Survival cover placement requires an online player to pay cover items; never grant free covers when offline
+        if (!creativeOwner && player == null) return;
+        boolean consumeItem = !creativeOwner && !player.isCreative();
         for (int i = 0; i < covers.size(); i++) {
             CompoundTag entry = covers.getCompound(i);
             Direction side = DIRECTIONS[entry.getByte(KEY_COVER_SIDE)];
@@ -292,7 +345,6 @@ public final class GTIntegration {
             ItemStack coverStack = ItemStack.of(entry.getCompound(KEY_COVER_ITEM));
             if (coverStack.isEmpty()) continue;
 
-            boolean consumeItem = player != null && !player.isCreative();
             List<ItemStack> req = null;
             if (consumeItem) {
                 req = Collections.singletonList(coverStack);

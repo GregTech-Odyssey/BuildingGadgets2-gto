@@ -57,7 +57,9 @@ public class PacketSendCopyDataToServer {
             BG2Data bg2Data = BG2Data.get(Objects.requireNonNull(sender.level().getServer()).overworld());
 
             ArrayList<StatePos> buildList = BG2Data.statePosListFromNBTMapArray(message.tag);
-            bg2Data.addToCopyPaste(GadgetNBT.getUUID(templateStack), buildList);
+            var templateUUID = GadgetNBT.getUUID(templateStack);
+            bg2Data.addToCopyPaste(templateUUID, buildList);
+            bg2Data.getTEMap(templateUUID);
             GadgetNBT.setCopyUUID(templateStack);
 
             //Update the client - Yes - even though this came from the client!! This is to make sure the server sanity checked the blocks list

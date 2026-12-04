@@ -44,6 +44,7 @@ public class RenderBlockBE extends BlockEntity {
     public byte renderType;
     @Nullable
     private UUID ownerUUID;
+    private boolean creativeOwner;
     @Nullable
     private DimBlockPos boundPos;
     @Nullable
@@ -192,7 +193,7 @@ public class RenderBlockBE extends BlockEntity {
             if (newBE != null && level instanceof ServerLevel serverLevel) {
                 if (GTIntegration.isCopyConfigTag(blockEntityData)) {
                     ServerPlayer player = ownerUUID != null ? serverLevel.getServer().getPlayerList().getPlayer(ownerUUID) : null;
-                    GTIntegration.applyCopyConfig(serverLevel, newBE, blockEntityData, player, boundPos, boundDir);
+                    GTIntegration.applyCopyConfig(serverLevel, newBE, blockEntityData, player, creativeOwner, boundPos, boundDir);
                 } else {
                     try {
                         newBE.load(blockEntityData);
@@ -253,8 +254,9 @@ public class RenderBlockBE extends BlockEntity {
         markDirtyClient();
     }
 
-    public void setOwnerContext(@Nullable UUID ownerUUID, @Nullable DimBlockPos boundPos, @Nullable Direction boundDir) {
+    public void setOwnerContext(@Nullable UUID ownerUUID, boolean creativeOwner, @Nullable DimBlockPos boundPos, @Nullable Direction boundDir) {
         this.ownerUUID = ownerUUID;
+        this.creativeOwner = creativeOwner;
         this.boundPos = boundPos;
         this.boundDir = boundDir;
     }
@@ -272,6 +274,10 @@ public class RenderBlockBE extends BlockEntity {
         this.renderType = tag.getByte("renderType");
         if (tag.contains("blockEntityData"))
             this.blockEntityData = tag.getCompound("blockEntityData");
+        this.ownerUUID = tag.hasUUID("ownerUUID") ? tag.getUUID("ownerUUID") : null;
+        this.creativeOwner = tag.getBoolean("creativeOwner");
+        this.boundPos = tag.contains("boundPos") ? new DimBlockPos(tag.getCompound("boundPos")) : null;
+        this.boundDir = tag.contains("boundDir") ? Direction.values()[tag.getByte("boundDir")] : null;
     }
 
     @Override
@@ -292,6 +298,14 @@ public class RenderBlockBE extends BlockEntity {
         tag.putByte("renderType", this.renderType);
         if (blockEntityData != null)
             tag.put("blockEntityData", this.blockEntityData);
+        if (ownerUUID != null)
+            tag.putUUID("ownerUUID", ownerUUID);
+        if (creativeOwner)
+            tag.putBoolean("creativeOwner", true);
+        if (boundPos != null)
+            tag.put("boundPos", boundPos.toNBT());
+        if (boundDir != null)
+            tag.putByte("boundDir", (byte) boundDir.ordinal());
     }
 
     @Nonnull

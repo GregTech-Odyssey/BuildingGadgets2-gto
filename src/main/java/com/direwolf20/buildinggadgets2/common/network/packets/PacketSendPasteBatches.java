@@ -75,7 +75,9 @@ public class PacketSendPasteBatches {
 
             CompoundTag assembledTag = bg2Data.getAssembledTag(message.copyUUID);
             ArrayList<StatePos> buildList = BG2Data.statePosListFromNBTMapArray(assembledTag);
-            bg2Data.addToCopyPaste(GadgetNBT.getUUID(templateStack), buildList);
+            UUID templateUUID = GadgetNBT.getUUID(templateStack);
+            bg2Data.addToCopyPaste(templateUUID, buildList);
+            bg2Data.getTEMap(templateUUID);
             GadgetNBT.setCopyUUID(templateStack, message.copyUUID);
 
             //Update the client - Yes - even though this came from the client!! This is to make sure the server sanity checked the blocks list

@@ -1,7 +1,9 @@
 package com.direwolf20.buildinggadgets2.util.datatypes;
 
+import com.direwolf20.buildinggadgets2.integration.GTIntegration;
 import com.direwolf20.buildinggadgets2.util.GadgetUtils;
 import com.direwolf20.buildinggadgets2.util.ItemStackKey;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
@@ -71,35 +73,43 @@ public class StatePos {
     }
 
     public static ArrayList<StatePos> rotate90Degrees(ArrayList<StatePos> list, ArrayList<TagPos> tagListMutable) {
-        ArrayList<StatePos> rotatedList = new ArrayList<>();
         if (list == null || list.isEmpty()) {
-            return rotatedList;
+            return new ArrayList<>();
         }
-        boolean tags = !(tagListMutable == null || tagListMutable.isEmpty()); //If not empty or null, it has tags!
+        ArrayList<StatePos> rotatedList = new ArrayList<>(list.size());
+        boolean hasTags = tagListMutable != null && !tagListMutable.isEmpty();
 
-        Map<BlockPos, CompoundTag> tagMap = new HashMap<>();
-        if (tags)
-            tagMap = tagListMutable.stream().collect(Collectors.toMap(e -> e.pos, e -> e.tag));
+        Long2ObjectOpenHashMap<CompoundTag> sourceTags = null;
+        ArrayList<TagPos> rotatedTags = null;
+        if (hasTags) {
+            sourceTags = new Long2ObjectOpenHashMap<>(tagListMutable.size());
+            for (TagPos tp : tagListMutable) {
+                sourceTags.put(tp.pos.asLong(), tp.tag);
+            }
+            rotatedTags = new ArrayList<>(tagListMutable.size());
+        }
 
         for (StatePos statePos : list) {
             BlockPos oldPos = statePos.pos;
-            BlockState oldState = statePos.state;
-            BlockState newState = oldState.rotate(Rotation.CLOCKWISE_90);
+            BlockState newState = statePos.state.rotate(Rotation.CLOCKWISE_90);
             BlockPos newPos = new BlockPos(-oldPos.getZ(), oldPos.getY(), oldPos.getX());
 
-            if (tags && tagMap.get(statePos.pos) != null) {
-                CompoundTag tempTag = tagMap.get(statePos.pos);
-                tagMap.remove(statePos.pos);
-                tagMap.put(newPos, tempTag);
+            if (hasTags) {
+                CompoundTag tag = sourceTags.remove(oldPos.asLong());
+                if (tag != null) {
+                    if (GTIntegration.isCopyConfigTag(tag)) {
+                        tag = GTIntegration.rotateCopyConfigClockwise90(tag);
+                    }
+                    rotatedTags.add(new TagPos(tag, newPos));
+                }
             }
 
             rotatedList.add(new StatePos(newState, newPos));
         }
 
-        if (tags) {
+        if (hasTags) {
             tagListMutable.clear();
-            for (Map.Entry<BlockPos, CompoundTag> entry : tagMap.entrySet())
-                tagListMutable.add(new TagPos(entry.getValue(), entry.getKey()));
+            tagListMutable.addAll(rotatedTags);
         }
 
         return rotatedList;

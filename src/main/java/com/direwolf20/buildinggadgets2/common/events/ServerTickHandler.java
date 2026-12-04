@@ -208,7 +208,7 @@ public class ServerTickHandler {
             CompoundTag compoundTag = serverBuildList.getTagForPos(blockPos);
             if (compoundTag != null && !compoundTag.isEmpty()) {
                 be.setBlockEntityData(compoundTag);
-                be.setOwnerContext(serverBuildList.playerUUID, serverBuildList.boundPos, serverBuildList.getDirection());
+                be.setOwnerContext(serverBuildList.playerUUID, player.isCreative(), serverBuildList.boundPos, serverBuildList.getDirection());
             }
             if (!serverBuildList.isCopyConfig) {
                 serverBuildList.addToBuiltList(new StatePos(blockState, statePos.pos));
@@ -356,7 +356,7 @@ public class ServerTickHandler {
             CompoundTag compoundTag = serverBuildList.getTagForPos(blockPos);
             if (compoundTag != null && !compoundTag.isEmpty()) {
                 be.setBlockEntityData(compoundTag);
-                be.setOwnerContext(serverBuildList.playerUUID, serverBuildList.boundPos, serverBuildList.getDirection());
+                be.setOwnerContext(serverBuildList.playerUUID, player.isCreative(), serverBuildList.boundPos, serverBuildList.getDirection());
             }
             if (!serverBuildList.isCopyConfig) {
                 serverBuildList.addToBuiltList(new StatePos(blockState, statePos.pos));
