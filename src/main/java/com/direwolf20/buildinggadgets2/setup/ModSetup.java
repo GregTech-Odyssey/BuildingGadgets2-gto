@@ -22,7 +22,7 @@ import net.minecraftforge.registries.RegistryObject;
 public class ModSetup {
     public static void init(final FMLCommonSetupEvent event) {
         PacketHandler.register();
-        MinecraftForge.EVENT_BUS.register(ServerTickHandler.class);
+        MinecraftForge.EVENT_BUS.addListener(ServerTickHandler::handleTickEndEvent);
         AE2Methods.registerItems();
     }
 

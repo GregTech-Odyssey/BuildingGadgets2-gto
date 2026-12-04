@@ -69,6 +69,7 @@ public class BG2LanguageProvider extends LanguageProvider {
         add("buildinggadgets2.modes.copy", "Copy");
         add("buildinggadgets2.modes.cut", "Cut");
         add("buildinggadgets2.modes.paste", "Paste");
+        add("buildinggadgets2.modes.cable_line", "Cable Line");
 
         //GUI
         add("buildinggadgets2.gui.range", "Range");

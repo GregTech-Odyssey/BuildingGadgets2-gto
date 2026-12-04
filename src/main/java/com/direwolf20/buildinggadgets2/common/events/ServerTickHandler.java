@@ -3,6 +3,7 @@ package com.direwolf20.buildinggadgets2.common.events;
 import com.direwolf20.buildinggadgets2.common.blockentities.RenderBlockBE;
 import com.direwolf20.buildinggadgets2.common.blocks.RenderBlock;
 import com.direwolf20.buildinggadgets2.common.worlddata.BG2Data;
+import com.direwolf20.buildinggadgets2.integration.AE2Methods;
 import com.direwolf20.buildinggadgets2.setup.Registration;
 import com.direwolf20.buildinggadgets2.util.DimBlockPos;
 import com.direwolf20.buildinggadgets2.util.GadgetNBT;
@@ -21,7 +22,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fluids.FluidStack;
 
 import java.util.*;
@@ -33,7 +33,6 @@ public class ServerTickHandler {
 
     public static final HashMap<UUID, ServerBuildList> buildMap = new HashMap<>();
 
-    @SubscribeEvent
     public static void handleTickEndEvent(TickEvent.ServerTickEvent event) {
         if (event.phase != TickEvent.Phase.END || buildMap.isEmpty()) return;
 
@@ -79,7 +78,7 @@ public class ServerTickHandler {
     public static void addTEData(UUID buildUUID, ArrayList<TagPos> teData, boolean isCopyConfig) {
         ServerBuildList serverBuildList = buildMap.get(buildUUID);
         if (serverBuildList == null) return;
-        serverBuildList.teData = teData;
+        serverBuildList.setTEData(teData);
         serverBuildList.isCopyConfig = isCopyConfig;
     }
 
@@ -123,10 +122,12 @@ public class ServerTickHandler {
     public static void build(ServerBuildList serverBuildList, Player player) {
         Level level = serverBuildList.level;
 
-        ArrayList<StatePos> statePosList = serverBuildList.statePosList;
+        var statePosList = serverBuildList.statePosList;
         if (statePosList.isEmpty()) return;
         BG2Data bg2Data = BG2Data.get(Objects.requireNonNull(level.getServer()).overworld());
-        StatePos statePos = statePosList.remove(0);
+        StatePos statePos = statePosList.removeFirst();
+        AE2Methods.GridAccess gridAccess = player.isCreative() || !serverBuildList.needItems || serverBuildList.boundPos == null
+                ? null : AE2Methods.resolveGridAccess(serverBuildList.boundPos, player);
         if (statePos.state.equals(Blocks.VOID_AIR.defaultBlockState()))
             return; //Void_AIR is used for blocks we want to skip
         ArrayList<StatePos> undoList = bg2Data.peekUndoList(GadgetNBT.getUUID(serverBuildList.gadget));
@@ -159,7 +160,7 @@ public class ServerTickHandler {
         List<ItemStack> neededItems = GadgetUtils.getDropsForBlockState((ServerLevel) level, blockPos, blockState, player);
         if (blockState.getFluidState().isEmpty()) { //Check for items
             if (!player.isCreative() && serverBuildList.needItems) {
-                if (!removeStacksFromInventory(player, neededItems, true, serverBuildList.boundPos, serverBuildList.getDirection()))
+                if (!removeStacksFromInventory(player, neededItems, true, serverBuildList.boundPos, serverBuildList.getDirection(), gridAccess))
                     return; //Return without placing the block
             }
         } else {
@@ -168,7 +169,7 @@ public class ServerTickHandler {
                 Fluid fluid = fluidState.getType();
                 FluidStack fluidStack = new FluidStack(fluid, 1000); //Sources are always 1000, right?
                 if (!player.isCreative() && serverBuildList.needItems) { //Check if player has needed items before using energy -- a real check happens again in ServerTicks
-                    if (!removeFluidStacksFromInventory(player, fluidStack, true, serverBuildList.boundPos, serverBuildList.getDirection()))
+                    if (!removeFluidStacksFromInventory(player, fluidStack, true, serverBuildList.boundPos, serverBuildList.getDirection(), gridAccess))
                         return; //Return without placing the block
                 }
             }
@@ -183,7 +184,7 @@ public class ServerTickHandler {
         }
         if (blockState.getFluidState().isEmpty()) { //Check for items
             if (!player.isCreative() && serverBuildList.needItems) {
-                removeStacksFromInventory(player, neededItems, false, serverBuildList.boundPos, serverBuildList.getDirection());
+                removeStacksFromInventory(player, neededItems, false, serverBuildList.boundPos, serverBuildList.getDirection(), gridAccess);
             }
         } else {
             FluidState fluidState = blockState.getFluidState();
@@ -191,7 +192,7 @@ public class ServerTickHandler {
                 Fluid fluid = fluidState.getType();
                 FluidStack fluidStack = new FluidStack(fluid, 1000); //Sources are always 1000, right?
                 if (!player.isCreative() && serverBuildList.needItems) { //Check if player has needed items before using energy -- a real check happens again in ServerTicks
-                    removeFluidStacksFromInventory(player, fluidStack, false, serverBuildList.boundPos, serverBuildList.getDirection());
+                    removeFluidStacksFromInventory(player, fluidStack, false, serverBuildList.boundPos, serverBuildList.getDirection(), gridAccess);
                 }
             }
         }
@@ -205,14 +206,14 @@ public class ServerTickHandler {
 
         if (serverBuildList.teData != null) {
             CompoundTag compoundTag = serverBuildList.getTagForPos(blockPos);
-            if (!compoundTag.isEmpty()) {
+            if (compoundTag != null && !compoundTag.isEmpty()) {
                 be.setBlockEntityData(compoundTag);
                 be.setOwnerContext(serverBuildList.playerUUID, serverBuildList.boundPos, serverBuildList.getDirection());
             }
             if (!serverBuildList.isCopyConfig) {
                 serverBuildList.addToBuiltList(new StatePos(blockState, statePos.pos));
                 bg2Data.addToUndoList(GadgetNBT.getUUID(serverBuildList.gadget), serverBuildList.actuallyBuildList, level);
-                if (!compoundTag.isEmpty()) {
+                if (compoundTag != null && !compoundTag.isEmpty()) {
                     bg2Data.addToTEMap(GadgetNBT.getUUID(serverBuildList.gadget), serverBuildList.teData);
                 }
             }
@@ -222,9 +223,11 @@ public class ServerTickHandler {
     public static void exchange(ServerBuildList serverBuildList, Player player) {
         Level level = serverBuildList.level;
 
-        ArrayList<StatePos> statePosList = serverBuildList.statePosList;
+        var statePosList = serverBuildList.statePosList;
         if (statePosList.isEmpty()) return;
-        StatePos statePos = statePosList.remove(0);
+        StatePos statePos = statePosList.removeFirst();
+        AE2Methods.GridAccess gridAccess = player.isCreative() || !serverBuildList.needItems || serverBuildList.boundPos == null
+                ? null : AE2Methods.resolveGridAccess(serverBuildList.boundPos, player);
         if (statePos.state.equals(Blocks.VOID_AIR.defaultBlockState()))
             return; //Void_AIR is used for blocks we wanna skip
 
@@ -266,7 +269,7 @@ public class ServerTickHandler {
             if (!player.isCreative() && serverBuildList.needItems) {
                 if (!blockState.isAir()) {
                     neededItems.addAll(GadgetUtils.getDropsForBlockState((ServerLevel) level, blockPos, blockState, player));
-                    if (!removeStacksFromInventory(player, neededItems, true, serverBuildList.boundPos, serverBuildList.getDirection()))
+                    if (!removeStacksFromInventory(player, neededItems, true, serverBuildList.boundPos, serverBuildList.getDirection(), gridAccess))
                         return; //Return without placing the block
                 }
             }
@@ -276,7 +279,7 @@ public class ServerTickHandler {
                 Fluid fluid = fluidState.getType();
                 FluidStack fluidStack = new FluidStack(fluid, 1000); //Sources are always 1000, right?
                 if (!player.isCreative() && serverBuildList.needItems) { //Check if player has needed items before using energy -- a real check happens again in ServerTicks
-                    if (!removeFluidStacksFromInventory(player, fluidStack, true, serverBuildList.boundPos, serverBuildList.getDirection()))
+                    if (!removeFluidStacksFromInventory(player, fluidStack, true, serverBuildList.boundPos, serverBuildList.getDirection(), gridAccess))
                         return; //Return without placing the block
                 }
             }
@@ -309,7 +312,7 @@ public class ServerTickHandler {
         if (blockState.getFluidState().isEmpty()) { //Check for Items
             if (!player.isCreative() && serverBuildList.needItems) {
                 if (!blockState.isAir()) {
-                    removeStacksFromInventory(player, neededItems, false, serverBuildList.boundPos, serverBuildList.getDirection());
+                    removeStacksFromInventory(player, neededItems, false, serverBuildList.boundPos, serverBuildList.getDirection(), gridAccess);
                 }
             }
         } else {
@@ -318,7 +321,7 @@ public class ServerTickHandler {
                 Fluid fluid = fluidState.getType();
                 FluidStack fluidStack = new FluidStack(fluid, 1000); //Sources are always 1000, right?
                 if (!player.isCreative() && serverBuildList.needItems) { //Check if player has needed items before using energy -- a real check happens again in ServerTicks
-                    removeFluidStacksFromInventory(player, fluidStack, false, serverBuildList.boundPos, serverBuildList.getDirection());
+                    removeFluidStacksFromInventory(player, fluidStack, false, serverBuildList.boundPos, serverBuildList.getDirection(), gridAccess);
                 }
             }
         }
@@ -351,14 +354,14 @@ public class ServerTickHandler {
         }
         if (serverBuildList.teData != null) {
             CompoundTag compoundTag = serverBuildList.getTagForPos(blockPos);
-            if (!compoundTag.isEmpty()) {
+            if (compoundTag != null && !compoundTag.isEmpty()) {
                 be.setBlockEntityData(compoundTag);
                 be.setOwnerContext(serverBuildList.playerUUID, serverBuildList.boundPos, serverBuildList.getDirection());
             }
             if (!serverBuildList.isCopyConfig) {
                 serverBuildList.addToBuiltList(new StatePos(blockState, statePos.pos));
                 bg2Data.addToUndoList(GadgetNBT.getUUID(serverBuildList.gadget), serverBuildList.actuallyBuildList, level);
-                if (!compoundTag.isEmpty()) {
+                if (compoundTag != null && !compoundTag.isEmpty()) {
                     bg2Data.addToTEMap(GadgetNBT.getUUID(serverBuildList.gadget), serverBuildList.teData);
                 }
             }
@@ -368,9 +371,9 @@ public class ServerTickHandler {
     public static void remove(ServerBuildList serverBuildList, Player player) {
         Level level = serverBuildList.level;
 
-        ArrayList<StatePos> statePosList = serverBuildList.statePosList;
+        var statePosList = serverBuildList.statePosList;
         if (statePosList.isEmpty()) return;
-        StatePos statePos = statePosList.remove(0);
+        StatePos statePos = statePosList.removeFirst();
 
         BlockPos blockPos = statePos.pos;
 
@@ -424,9 +427,9 @@ public class ServerTickHandler {
     public static void undoDestroy(ServerBuildList serverBuildList, Player player) {
         Level level = serverBuildList.level;
 
-        ArrayList<StatePos> statePosList = serverBuildList.statePosList;
+        var statePosList = serverBuildList.statePosList;
         if (statePosList.isEmpty()) return;
-        StatePos statePos = statePosList.remove(0);
+        StatePos statePos = statePosList.removeFirst();
 
         BlockPos blockPos = statePos.pos;
         BlockState blockState = statePos.state;
@@ -459,11 +462,11 @@ public class ServerTickHandler {
     public static void cut(ServerBuildList serverBuildList, Player player) {
         Level level = serverBuildList.level;
         if (serverBuildList.teData == null)
-            serverBuildList.teData = new ArrayList<>(); //Initialize the list since it isn't done in the ServerBuildList class
+            serverBuildList.teData = new ArrayList<>();
 
-        ArrayList<StatePos> statePosList = serverBuildList.statePosList;
+        var statePosList = serverBuildList.statePosList;
         if (statePosList.isEmpty()) return;
-        StatePos statePos = statePosList.remove(0);
+        StatePos statePos = statePosList.removeFirst();
 
         BlockPos blockPos = statePos.pos;
         BlockState blockState = level.getBlockState(blockPos);
@@ -477,7 +480,7 @@ public class ServerTickHandler {
             if (blockEntity != null) {
                 CompoundTag blockTag = blockEntity.saveWithFullMetadata();
                 TagPos tagPos = new TagPos(blockTag, blockPos.subtract(serverBuildList.cutStart));
-                serverBuildList.teData.add(tagPos);
+                serverBuildList.addTEData(tagPos);
             }
         } else { //All blocks in a cut-paste area need to be populated, so fill in air for blocks we skip.
             serverBuildList.updateActuallyBuiltList(new StatePos(Blocks.AIR.defaultBlockState(), blockPos.subtract(serverBuildList.cutStart))); //We need to have a block in EVERY position, so write air if invalid

@@ -5,6 +5,7 @@ import com.direwolf20.buildinggadgets2.common.events.ServerTickHandler;
 import com.direwolf20.buildinggadgets2.common.items.BaseGadget;
 import com.direwolf20.buildinggadgets2.common.items.GadgetBuilding;
 import com.direwolf20.buildinggadgets2.common.worlddata.BG2Data;
+import com.direwolf20.buildinggadgets2.integration.AE2Methods;
 import com.direwolf20.buildinggadgets2.integration.CuriosIntegration;
 import com.direwolf20.buildinggadgets2.util.datatypes.StatePos;
 import com.direwolf20.buildinggadgets2.util.datatypes.TagPos;
@@ -35,6 +36,8 @@ import net.minecraftforge.items.IItemHandler;
 import net.minecraftforge.items.ItemHandlerHelper;
 import top.theillusivec4.curios.api.CuriosApi;
 import top.theillusivec4.curios.api.type.capability.ICuriosItemHandler;
+
+import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
 
@@ -166,10 +169,16 @@ public class BuildingUtils {
     }
 
     public static boolean removeFluidStacksFromInventory(Player player, FluidStack fluidStack, boolean simulate, DimBlockPos boundInventory, Direction direction) {
+        AE2Methods.GridAccess gridAccess = boundInventory == null || fluidStack.isEmpty()
+                ? null : AE2Methods.resolveGridAccess(boundInventory, player);
+        return removeFluidStacksFromInventory(player, fluidStack, simulate, boundInventory, direction, gridAccess);
+    }
+
+    public static boolean removeFluidStacksFromInventory(Player player, FluidStack fluidStack, boolean simulate, DimBlockPos boundInventory, Direction direction, @Nullable AE2Methods.GridAccess gridAccess) {
         if (fluidStack.isEmpty()) return false;
         //Check Bound Inventory First
         if (boundInventory != null) {
-            checkAE2ForFluids(boundInventory, player, fluidStack, simulate);
+            AE2Methods.checkAE2ForFluids(gridAccess, fluidStack, simulate);
             if (fluidStack.isEmpty()) return true;
             IItemHandler boundHandler = getHandlerFromBound(player, boundInventory, direction);
             if (boundHandler != null) {
@@ -207,11 +216,13 @@ public class BuildingUtils {
                 checkHandlerForItems(slotHandler, testArray, simulate);
                 if (testArray.isEmpty()) break;
             } else {
-                Optional<ItemStack> matchStack = testArray.stream().filter(e -> ItemStack.isSameItem(e, itemInSlot) && itemInSlot.getCount() >= e.getCount()).findFirst();
-                if (matchStack.isPresent()) { //Todo: Support multiple stacks of same item
-                    ItemStack matchingStack = matchStack.get();
-                    handler.extractItem(j, matchingStack.getCount(), simulate);
-                    testArray.remove(matchingStack);
+                for (int i = 0; i < testArray.size(); i++) {
+                    ItemStack matchingStack = testArray.get(i);
+                    if (ItemStack.isSameItem(matchingStack, itemInSlot) && itemInSlot.getCount() >= matchingStack.getCount()) {
+                        handler.extractItem(j, matchingStack.getCount(), simulate);
+                        testArray.remove(i);
+                        break;
+                    }
                 }
             }
             if (testArray.isEmpty()) break;
@@ -227,12 +238,14 @@ public class BuildingUtils {
                 checkHandlerForItems(slotHandler, testArray, simulate);
                 if (testArray.isEmpty()) break;
             } else {
-                Optional<ItemStack> matchStack = testArray.stream().filter(e -> ItemStack.isSameItem(e, itemInSlot) && itemInSlot.getCount() >= e.getCount()).findFirst();
-                if (matchStack.isPresent()) { //Todo: Support multiple stacks of same item
-                    ItemStack matchingStack = matchStack.get();
-                    if (!simulate)
-                        itemInSlot.shrink(matchingStack.getCount());
-                    testArray.remove(matchingStack);
+                for (int i = 0; i < testArray.size(); i++) {
+                    ItemStack matchingStack = testArray.get(i);
+                    if (ItemStack.isSameItem(matchingStack, itemInSlot) && itemInSlot.getCount() >= matchingStack.getCount()) {
+                        if (!simulate)
+                            itemInSlot.shrink(matchingStack.getCount());
+                        testArray.remove(i);
+                        break;
+                    }
                 }
             }
             if (testArray.isEmpty()) break;
@@ -240,11 +253,17 @@ public class BuildingUtils {
     }
 
     public static boolean removeStacksFromInventory(Player player, List<ItemStack> itemStacks, boolean simulate, DimBlockPos boundInventory, Direction direction) {
+        AE2Methods.GridAccess gridAccess = boundInventory == null || itemStacks.isEmpty()
+                ? null : AE2Methods.resolveGridAccess(boundInventory, player);
+        return removeStacksFromInventory(player, itemStacks, simulate, boundInventory, direction, gridAccess);
+    }
+
+    public static boolean removeStacksFromInventory(Player player, List<ItemStack> itemStacks, boolean simulate, DimBlockPos boundInventory, Direction direction, @Nullable AE2Methods.GridAccess gridAccess) {
         if (itemStacks.isEmpty() || itemStacks.contains(Items.AIR.getDefaultInstance())) return false;
         ArrayList<ItemStack> testArray = new ArrayList<>(itemStacks);
         //Check Bound Inventory First
         if (boundInventory != null) {
-            checkAE2ForItems(boundInventory, player, testArray, simulate);
+            AE2Methods.checkAE2ForItems(gridAccess, testArray, simulate);
             if (testArray.isEmpty()) return true;
             IItemHandler boundHandler = getHandlerFromBound(player, boundInventory, direction);
             if (boundHandler != null) {
@@ -473,6 +492,8 @@ public class BuildingUtils {
         DimBlockPos boundPos = GadgetNBT.getBoundPos(gadget);
         int dir = boundPos == null ? -1 : GadgetNBT.getToolValue(gadget, "binddirection");
         Direction direction = dir == -1 ? null : Direction.values()[dir];
+        AE2Methods.GridAccess gridAccess = player.isCreative() || boundPos == null || !needItems
+                ? null : AE2Methods.resolveGridAccess(boundPos, player);
         for (StatePos pos : blockPosList) {
             if (pos.state.isAir()) continue; //Since we store air now
             BlockPos blockPos = pos.pos;
@@ -485,7 +506,7 @@ public class BuildingUtils {
             if (pos.state.getFluidState().isEmpty()) { //Check for items
                 List<ItemStack> neededItems = GadgetUtils.getDropsForBlockState((ServerLevel) level, blockPos.offset(lookingAt), pos.state, player);
                 if (!player.isCreative() && needItems) { //Check if player has needed items before using energy -- a real check happens again in ServerTicks
-                    if (!removeStacksFromInventory(player, neededItems, true, boundPos, direction))
+                    if (!removeStacksFromInventory(player, neededItems, true, boundPos, direction, gridAccess))
                         continue; //Continue to the next position
                 }
             } else { //Check For Fluids
@@ -494,7 +515,7 @@ public class BuildingUtils {
                     Fluid fluid = fluidState.getType();
                     FluidStack fluidStack = new FluidStack(fluid, 1000); //Sources are always 1000, right?
                     if (!player.isCreative() && needItems) { //Check if player has needed items before using energy -- a real check happens again in ServerTicks
-                        if (!removeFluidStacksFromInventory(player, fluidStack, true, boundPos, direction))
+                        if (!removeFluidStacksFromInventory(player, fluidStack, true, boundPos, direction, gridAccess))
                             continue; //Continue to the next position
                     }
                 }
@@ -517,6 +538,8 @@ public class BuildingUtils {
         DimBlockPos boundPos = GadgetNBT.getBoundPos(gadget);
         int dir = boundPos == null ? -1 : GadgetNBT.getToolValue(gadget, "binddirection");
         Direction direction = dir == -1 ? null : Direction.values()[dir];
+        AE2Methods.GridAccess gridAccess = player.isCreative() || boundPos == null || !needItems
+                ? null : AE2Methods.resolveGridAccess(boundPos, player);
         for (StatePos pos : blockPosList) {
             BlockPos blockPos = pos.pos;
             if (!EventHelpers.mayExchange((ServerLevel)level, player, blockPos))
@@ -530,7 +553,7 @@ public class BuildingUtils {
             if (pos.state.getFluidState().isEmpty()) { //Check for items
                 List<ItemStack> neededItems = GadgetUtils.getDropsForBlockState((ServerLevel) level, blockPos.offset(lookingAt), pos.state, player);
                 if (!player.isCreative() && needItems && !pos.state.isAir()) { //Check if player has needed items before using energy -- a real check happens again in ServerTicks
-                    if (!removeStacksFromInventory(player, neededItems, true, boundPos, direction))
+                    if (!removeStacksFromInventory(player, neededItems, true, boundPos, direction, gridAccess))
                         continue; //Continue to the next position
                 }
             } else { //Check For Fluids
@@ -539,7 +562,7 @@ public class BuildingUtils {
                     Fluid fluid = fluidState.getType();
                     FluidStack fluidStack = new FluidStack(fluid, 1000); //Sources are always 1000, right?
                     if (!player.isCreative() && needItems) { //Check if player has needed items before using energy -- a real check happens again in ServerTicks
-                        if (!removeFluidStacksFromInventory(player, fluidStack, true, boundPos, direction))
+                        if (!removeFluidStacksFromInventory(player, fluidStack, true, boundPos, direction, gridAccess))
                             continue; //Continue to the next position
                     }
                 }

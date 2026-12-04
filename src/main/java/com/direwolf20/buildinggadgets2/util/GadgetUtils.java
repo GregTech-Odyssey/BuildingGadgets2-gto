@@ -25,6 +25,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -73,9 +74,7 @@ public class GadgetUtils {
     public static List<ItemStack> getDropsForBlockState(ServerLevel level, BlockPos blockPos, BlockState blockState, Player player) {
         if (GTIntegration.isGTBlock(blockState)) {
             ItemStack gtItem = player != null ? getItemForBlock(blockState, level, blockPos, player) : getSimpleItemForBlock(blockState);
-            List<ItemStack> gtDrops = new ArrayList<>(1);
-            if (!gtItem.isEmpty()) gtDrops.add(gtItem);
-            return gtDrops;
+            return gtItem.isEmpty() ? Collections.emptyList() : Collections.singletonList(gtItem);
         }
         ItemStack tempStack = new ItemStack(Registration.Exchanging_Gadget.get());
         tempStack.enchant(Enchantments.SILK_TOUCH, 1);

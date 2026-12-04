@@ -36,6 +36,7 @@ import com.suried.gtoutils.schedule.Schedulers;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -294,8 +295,7 @@ public final class GTIntegration {
             boolean consumeItem = player != null && !player.isCreative();
             List<ItemStack> req = null;
             if (consumeItem) {
-                req = new ArrayList<>(1);
-                req.add(coverStack.copy());
+                req = Collections.singletonList(coverStack);
                 if (!BuildingUtils.removeStacksFromInventory(player, req, true, boundPos, boundDir)) {
                     continue;
                 }

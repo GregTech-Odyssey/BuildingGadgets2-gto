@@ -57,7 +57,7 @@ public class AE2Methods {
         SIGNAL_IS_NODE_BLOCKED = nodeBlocked;
     }
 
-    private record GridAccess(MEStorage storage, IActionSource source) {}
+    public record GridAccess(MEStorage storage, IActionSource source) {}
 
     public static void registerItems() {
         GridLinkables.register(Registration.Building_Gadget.get(), LINKABLE_HANDLER);
@@ -101,6 +101,11 @@ public class AE2Methods {
         if (activeWap == null) return null;
 
         return new GridAccess(grid.getStorageService().getInventory(), IActionSource.ofPlayer(player, activeWap));
+    }
+
+    @Nullable
+    public static GridAccess resolveGridAccess(DimBlockPos boundInventory, Player player) {
+        return resolveGrid(boundInventory, player);
     }
 
     private static boolean isGridSignalBlocked(Level level, IGrid grid) {
@@ -148,7 +153,10 @@ public class AE2Methods {
     }
 
     public static void checkAE2ForItems(DimBlockPos boundInventory, Player player, List<ItemStack> testArray, boolean simulate) {
-        GridAccess access = resolveGrid(boundInventory, player);
+        checkAE2ForItems(resolveGrid(boundInventory, player), testArray, simulate);
+    }
+
+    public static void checkAE2ForItems(@Nullable GridAccess access, List<ItemStack> testArray, boolean simulate) {
         if (access == null) return;
         Iterator<ItemStack> iterator = testArray.iterator();
         while (iterator.hasNext()) {
@@ -174,7 +182,10 @@ public class AE2Methods {
     }
 
     public static void checkAE2ForFluids(DimBlockPos boundInventory, Player player, FluidStack fluidStack, boolean simulate) {
-        GridAccess access = resolveGrid(boundInventory, player);
+        checkAE2ForFluids(resolveGrid(boundInventory, player), fluidStack, simulate);
+    }
+
+    public static void checkAE2ForFluids(@Nullable GridAccess access, FluidStack fluidStack, boolean simulate) {
         if (access == null) return;
         AEFluidKey fluidKey = AEFluidKey.of(fluidStack);
         if (fluidKey == null) return;
