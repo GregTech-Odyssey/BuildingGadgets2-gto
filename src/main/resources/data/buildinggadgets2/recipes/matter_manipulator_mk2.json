@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "EFS",
+    "CMC",
+    "RFR"
+  ],
+  "key": {
+    "E": { "item": "gtceu:luv_emitter" },
+    "S": { "item": "gtceu:luv_sensor" },
+    "F": { "item": "gtceu:luv_field_generator" },
+    "R": { "item": "gtceu:luv_robot_arm" },
+    "C": { "tag": "gtceu:circuits/luv" },
+    "M": {
+      "type": "forge:partial_nbt",
+      "item": "buildinggadgets2:matter_manipulator",
+      "nbt": "{mm_tier:1b}"
+    }
+  },
+  "result": {
+    "item": "buildinggadgets2:matter_manipulator",
+    "nbt": "{mm_tier:2b}"
+  }
+}

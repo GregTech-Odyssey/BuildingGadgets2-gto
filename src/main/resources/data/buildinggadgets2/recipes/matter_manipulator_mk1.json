@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "EWS",
+    "CMC",
+    "RFR"
+  ],
+  "key": {
+    "E": { "item": "gtceu:iv_emitter" },
+    "S": { "item": "gtceu:iv_sensor" },
+    "W": { "item": "ae2:wireless_receiver" },
+    "F": { "item": "gtceu:iv_field_generator" },
+    "R": { "item": "gtceu:iv_robot_arm" },
+    "C": { "tag": "gtceu:circuits/iv" },
+    "M": {
+      "type": "forge:partial_nbt",
+      "item": "buildinggadgets2:matter_manipulator",
+      "nbt": "{mm_tier:0b}"
+    }
+  },
+  "result": {
+    "item": "buildinggadgets2:matter_manipulator",
+    "nbt": "{mm_tier:1b}"
+  }
+}

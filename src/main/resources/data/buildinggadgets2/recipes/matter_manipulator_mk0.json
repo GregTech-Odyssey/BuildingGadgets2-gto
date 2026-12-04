@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "EFS",
+    "CRC",
+    "RFR"
+  ],
+  "key": {
+    "E": { "item": "gtceu:hv_emitter" },
+    "S": { "item": "gtceu:hv_sensor" },
+    "F": { "item": "gtceu:hv_field_generator" },
+    "R": { "item": "gtceu:hv_robot_arm" },
+    "C": { "tag": "gtceu:circuits/hv" }
+  },
+  "result": {
+    "item": "buildinggadgets2:matter_manipulator",
+    "nbt": "{mm_tier:0b}"
+  }
+}
