@@ -18,6 +18,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.flag.FeatureFlagSet;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
+import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeManager;
 import net.minecraft.world.level.block.Block;
@@ -51,6 +52,7 @@ import java.util.function.Predicate;
 
 public class FakeRenderingWorld implements LevelAccessor {
     public final HashMap<BlockPos, BlockState> positions = new HashMap<>();
+    private final HashMap<BlockPos, BlockEntity> blockEntities = new HashMap<>();
     private Level realWorld;
     private BlockPos lookingAt;
 
@@ -73,10 +75,15 @@ public class FakeRenderingWorld implements LevelAccessor {
     @Nullable
     @Override
     public BlockEntity getBlockEntity(BlockPos pos) {
+        BlockEntity cached = blockEntities.get(pos);
+        if (cached != null) return cached;
         BlockState blockState = getBlockState(pos);
-        if (blockState.hasBlockEntity()) {
-            BlockEntity blockEntity = ((EntityBlock) blockState.getBlock()).newBlockEntity(pos.offset(lookingAt), blockState);
-            blockEntity.setLevel(this.realWorld);
+        if (blockState.hasBlockEntity() && blockState.getBlock() instanceof EntityBlock entityBlock) {
+            BlockEntity blockEntity = entityBlock.newBlockEntity(pos.offset(lookingAt), blockState);
+            if (blockEntity != null) {
+                blockEntity.setLevel(this.realWorld);
+                blockEntities.put(pos, blockEntity);
+            }
             return blockEntity;
         }
         return null;
@@ -174,8 +181,13 @@ public class FakeRenderingWorld implements LevelAccessor {
     }
 
     @Override
+    public int getBrightness(LightLayer lightType, BlockPos blockPos) {
+        return 15;
+    }
+
+    @Override
     public int getRawBrightness(BlockPos blockPos, int amount) {
-        return realWorld.getRawBrightness(blockPos.offset(lookingAt), amount);
+        return 15;
     }
 
     @Override

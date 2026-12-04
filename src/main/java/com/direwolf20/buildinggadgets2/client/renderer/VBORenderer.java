@@ -1,5 +1,6 @@
 package com.direwolf20.buildinggadgets2.client.renderer;
 
+import com.direwolf20.buildinggadgets2.api.gadgets.GadgetTarget;
 import com.direwolf20.buildinggadgets2.common.items.*;
 import com.direwolf20.buildinggadgets2.common.worlddata.BG2DataClient;
 import com.direwolf20.buildinggadgets2.setup.Registration;
@@ -22,6 +23,7 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
@@ -41,7 +43,10 @@ import java.util.stream.Collectors;
 
 public class VBORenderer {
     private static ArrayList<StatePos> statePosCache;
+    private static ArrayList<StatePos> nonModelCache = new ArrayList<>();
     private static int sortCounter = 0;
+    private static GadgetTarget lastTarget;
+    private static boolean lastIsExchanging;
     //public static UUID gadgetUUIDCache = UUID.randomUUID(); //The Unique ID of the gadget who's data we're caching. If this differs, it means the player swapped to another gadget
     public static UUID copyPasteUUIDCache = UUID.randomUUID(); //A unique ID of the copy/paste, which we'll use to determine if we need to request an update from the server Its initialized as random to avoid having to null check it
 
@@ -82,8 +87,7 @@ public class VBORenderer {
 
 
         if (MatterManipulatorItem.isCopyPaste(gadget) || MatterManipulatorItem.isCutPaste(gadget)) {
-            renderPos = renderPos.above();
-            renderPos.offset(GadgetNBT.getRelativePaste(gadget));
+            renderPos = renderPos.above().offset(GadgetNBT.getRelativePaste(gadget));
             if (mode.getId().getPath().equals("copy") || mode.getId().getPath().equals("cut")) {
                 drawCopyBox(evt.getPoseStack(), gadget, mode.getId().getPath());
                 return;
@@ -103,6 +107,9 @@ public class VBORenderer {
         BlockPos renderPos = anchorPos.equals(GadgetNBT.nullPos) ? lookingAt.getBlockPos() : anchorPos;
         UUID gadgetUUID = GadgetNBT.getUUID(gadget);
 
+        GadgetTarget target = MatterManipulatorItem.getActiveTarget(gadget);
+        boolean modeStateChanged = target != lastTarget || mode.isExchanging != lastIsExchanging;
+
         if (MatterManipulatorItem.isBuilding(gadget) || MatterManipulatorItem.isExchanging(gadget)) {
             if (player.level().getBlockState(renderPos).isAir())
                 return false;
@@ -111,24 +118,27 @@ public class VBORenderer {
             buildList = mode.collect(lookingAt.getDirection(), player, renderPos, renderBlockState); //Get the build list for what we're looking at
 
             FakeRenderingWorld tempWorld = new FakeRenderingWorld(player.level(), buildList, renderPos); //Toss it into the fake render world
-            if (fakeRenderingWorld != null && fakeRenderingWorld.positions.equals(tempWorld.positions)) //If they are identical, no need to update render
+            if (!modeStateChanged && fakeRenderingWorld != null && fakeRenderingWorld.positions.equals(tempWorld.positions)) //If they are identical, no need to update render
                 return false;
 
             //If not, we should update the cache, the UUID, and return true, meaning we need to update the render
+            lastTarget = target;
+            lastIsExchanging = mode.isExchanging;
             statePosCache = buildList;
             copyPasteUUIDCache = UUID.randomUUID(); //In case theres an existing copy/Paste render saved, nullify it
             return true;
         } else if (MatterManipulatorItem.isCopyPaste(gadget) || MatterManipulatorItem.isCutPaste(gadget)) {
-            renderPos = renderPos.above();
-            renderPos.offset(GadgetNBT.getRelativePaste(gadget));
+            renderPos = renderPos.above().offset(GadgetNBT.getRelativePaste(gadget));
             if (mode.getId().getPath().equals("paste")) { //Paste Mode Only
                 if (!BG2DataClient.isClientUpToDate(gadget)) { //Have the BG2DataClient class check if its up to date
                     return false; //If not up to date, we need to return false, since theres no need to regen the render if its out of date! We'll check again next draw frame
                 }
                 UUID BG2ClientUUID = BG2DataClient.getCopyUUID(gadgetUUID);
-                if (BG2ClientUUID != null && copyPasteUUIDCache.equals(BG2ClientUUID)) //If the cache this class has matches the client cache for this gadget, no need to rebuild
+                if (!modeStateChanged && BG2ClientUUID != null && copyPasteUUIDCache.equals(BG2ClientUUID)) //If the cache this class has matches the client cache for this gadget, no need to rebuild
                     return false;
                 //If we get here, the copy paste we have stored here differs from whats in the client AND the client is up to date, so rebuild!
+                lastTarget = target;
+                lastIsExchanging = mode.isExchanging;
                 copyPasteUUIDCache = BG2ClientUUID; //Cache the new copyPasteUUID for next cycle
                 statePosCache = BG2DataClient.getLookupFromUUID(gadgetUUID);
                 return true; //Need a render update!
@@ -143,19 +153,35 @@ public class VBORenderer {
      * This method creates a Map<RenderType, VertexBuffer> when given an ArrayList<StatePos> statePosCache - its used both here to draw in-game AND in the TemplateManagerGUI.java class
      */
     public static void generateRender(Level level, BlockPos renderPos, ItemStack gadget, float transparency, ArrayList<StatePos> statePosCache, Map<RenderType, VertexBuffer> vertexBuffers) {
+        boolean isWorldPreview = vertexBuffers == VBORenderer.vertexBuffers;
         boolean isExchanging = gadget.getItem() instanceof BaseGadget && GadgetNBT.getMode(gadget).isExchanging;
         if (statePosCache == null || statePosCache.isEmpty()) return;
-        fakeRenderingWorld = new FakeRenderingWorld(level, statePosCache, renderPos);
+        FakeRenderingWorld renderWorld = new FakeRenderingWorld(level, statePosCache, renderPos);
+        if (isWorldPreview) {
+            fakeRenderingWorld = renderWorld;
+            nonModelCache.clear();
+            sortStates.clear();
+        }
         PoseStack matrix = new PoseStack(); //Create a new matrix stack for use in the buffer building process
         BlockRenderDispatcher dispatcher = Minecraft.getInstance().getBlockRenderer();
         ModelBlockRenderer modelBlockRenderer = dispatcher.getModelRenderer();
         final RandomSource random = RandomSource.create();
-        //Iterate through the state pos cache and start drawing to the VertexBuffers - skip modelRenders(like chests) - include fluids (even though they don't work yet)
-        for (StatePos pos : statePosCache.stream().filter(pos -> isModelRender(pos.state) || !pos.state.getFluidState().isEmpty()).toList()) {
-            BlockState renderState = fakeRenderingWorld.getBlockStateWithoutReal(pos.pos);
+        //Iterate through the state pos cache and start drawing to the VertexBuffers - skip non-model BEs (like chests)
+        for (int i = 0, n = statePosCache.size(); i < n; i++) {
+            StatePos pos = statePosCache.get(i);
+            BlockState renderState = renderWorld.getBlockStateWithoutReal(pos.pos);
             if (renderState.isAir()) continue;
 
+            boolean isFluid = !renderState.getFluidState().isEmpty();
             BakedModel ibakedmodel = dispatcher.getBlockModel(renderState);
+            ModelData modelData = isFluid ? ModelData.EMPTY : ibakedmodel.getModelData(renderWorld, pos.pos, renderState, ModelData.EMPTY);
+            if (!isFluid && !isModelRender(renderState, ibakedmodel, modelData, random)) {
+                if (isWorldPreview) {
+                    nonModelCache.add(pos);
+                }
+                continue;
+            }
+
             matrix.pushPose();
             matrix.translate(pos.pos.getX(), pos.pos.getY(), pos.pos.getZ());
             if (isExchanging) {
@@ -163,24 +189,22 @@ public class VBORenderer {
                 matrix.scale(1.001f, 1.001f, 1.001f); //For Exchanger
             }
 
-            for (RenderType renderType : ibakedmodel.getRenderTypes(renderState, random, ModelData.EMPTY)) {
-                //Flowers render weirdly so we use a custom renderer to make them look better. Glass and Flowers are both cutouts, so we only want this for non-cube blocks
-                if (renderType.equals(RenderType.cutout()) && renderState.getShape(level, pos.pos.offset(renderPos)).equals(Shapes.block()))
-                    renderType = RenderType.translucent();
-                DireVertexConsumer direVertexConsumer = new DireVertexConsumer(getBuffer(renderType), transparency);
-                //Use tesselateBlock to skip the block.isModel check - this helps render Create blocks that are both models AND animated
-                if (renderState.getFluidState().isEmpty()) {
-                    //modelBlockRenderer.tesselateBlock(level, ibakedmodel, renderState, pos.pos.offset(renderPos).above(255), matrix, direVertexConsumer, false, random, renderState.getSeed(pos.pos.offset(renderPos)), OverlayTexture.NO_OVERLAY, ModelData.EMPTY, renderType);
+            if (isFluid) {
+                DireVertexConsumer direVertexConsumer = new DireVertexConsumer(getBuffer(RenderType.translucent()), transparency);
+                RenderFluidBlock.renderFluidBlock(renderState, level, pos.pos.offset(renderPos).above(255), matrix, direVertexConsumer, false);
+            } else {
+                for (RenderType renderType : ibakedmodel.getRenderTypes(renderState, random, modelData)) {
+                    //Flowers render weirdly so we use a custom renderer to make them look better. Glass and Flowers are both cutouts, so we only want this for non-cube blocks
+                    RenderType targetLayer = renderType;
+                    if (targetLayer.equals(RenderType.cutout()) && renderState.getShape(level, pos.pos.offset(renderPos)).equals(Shapes.block()))
+                        targetLayer = RenderType.translucent();
+                    DireVertexConsumer direVertexConsumer = new DireVertexConsumer(getBuffer(targetLayer), transparency);
+                    //Use tesselateBlock to skip the block.isModel check - this helps render Create/GT/AE2 blocks
                     try {
-                        modelBlockRenderer.tesselateBlock(fakeRenderingWorld, ibakedmodel, renderState, pos.pos.offset(renderPos).above(255), matrix, direVertexConsumer, false, random, renderState.getSeed(pos.pos.offset(renderPos)), OverlayTexture.NO_OVERLAY, ibakedmodel.getModelData(fakeRenderingWorld, pos.pos, renderState, ModelData.EMPTY), renderType);
-                    } catch (Exception e) {
-                        //System.out.println(e);
+                        modelBlockRenderer.tesselateBlock(renderWorld, ibakedmodel, renderState, pos.pos, matrix, direVertexConsumer, false, random, renderState.getSeed(pos.pos.offset(renderPos)), OverlayTexture.NO_OVERLAY, modelData, renderType);
+                    } catch (Exception ignored) {
                     }
-                } else
-                    RenderFluidBlock.renderFluidBlock(renderState, level, pos.pos.offset(renderPos).above(255), matrix, direVertexConsumer, false);
-                //dispatcher.renderLiquid(pos.pos, level, direVertexConsumer, renderState, renderState.getFluidState());
-                //dispatcher.renderBatched(renderState, pos.pos.offset(lookingAt.getBlockPos()), level, matrix, direVertexConsumer, true, RandomSource.create(), ModelData.EMPTY, renderType);
-
+                }
             }
             matrix.popPose();
         }
@@ -190,10 +214,16 @@ public class VBORenderer {
         Vector3f sortPos = new Vector3f((float) subtracted.x, (float) subtracted.y, (float) subtracted.z);
         for (Map.Entry<RenderType, DireBufferBuilder> entry : builders.entrySet()) {
             RenderType renderType = entry.getKey();
-            DireBufferBuilder direBufferBuilder = getBuffer(renderType);
+            DireBufferBuilder direBufferBuilder = entry.getValue();
+            boolean hasGeometry = direBufferBuilder.building();
+            if (!hasGeometry) {
+                direBufferBuilder.begin(renderType.mode(), renderType.format());
+            }
             direBufferBuilder.setQuadSorting(VertexSorting.byDistance(sortPos));
-            sortStates.put(renderType, direBufferBuilder.getSortState());
-            VertexBuffer vertexBuffer = vertexBuffers.get(entry.getKey());
+            if (isWorldPreview && hasGeometry) {
+                sortStates.put(renderType, direBufferBuilder.getSortState());
+            }
+            VertexBuffer vertexBuffer = vertexBuffers.get(renderType);
             vertexBuffer.bind();
             vertexBuffer.upload(direBufferBuilder.end());
             VertexBuffer.unbind();
@@ -222,13 +252,21 @@ public class VBORenderer {
 
     public static boolean isModelRender(BlockState state) {
         BlockRenderDispatcher dispatcher = Minecraft.getInstance().getBlockRenderer();
-        BakedModel ibakedmodel = dispatcher.getBlockModel(state);
-        for (Direction direction : Direction.values()) {
-            if (!ibakedmodel.getQuads(state, direction, RandomSource.create(), ModelData.EMPTY, null).isEmpty()) {
+        return isModelRender(state, dispatcher.getBlockModel(state), ModelData.EMPTY, RandomSource.create());
+    }
+
+    private static boolean isModelRender(BlockState state, BakedModel ibakedmodel, ModelData modelData, RandomSource random) {
+        if (state.getRenderShape() == RenderShape.ENTITYBLOCK_ANIMATED) {
+            return false;
+        }
+        for (RenderType rt : ibakedmodel.getRenderTypes(state, random, modelData)) {
+            if (!ibakedmodel.getQuads(state, null, random, modelData, rt).isEmpty()) {
                 return true;
             }
-            if (!ibakedmodel.getQuads(state, null, RandomSource.create(), ModelData.EMPTY, null).isEmpty()) {
-                return true;
+            for (Direction direction : Direction.values()) {
+                if (!ibakedmodel.getQuads(state, direction, random, modelData, rt).isEmpty()) {
+                    return true;
+                }
             }
         }
         return false;
@@ -285,6 +323,8 @@ public class VBORenderer {
         drawSet.add(RenderType.tripwire());
         try {
             for (RenderType renderType : drawSet) {
+                if (!sortStates.containsKey(renderType))
+                    continue;
                 RenderType drawRenderType;
                 if (renderType.equals(RenderType.cutout()))
                     drawRenderType = OurRenderTypes.RenderBlock;
@@ -304,24 +344,25 @@ public class VBORenderer {
         }
         matrix.popPose();
 
-        BlockRenderDispatcher dispatcher = Minecraft.getInstance().getBlockRenderer();
-        MyRenderMethods.MultiplyAlphaRenderTypeBuffer multiplyAlphaRenderTypeBuffer = new MyRenderMethods.MultiplyAlphaRenderTypeBuffer(buffersource, 0.5f);
-        //If any of the blocks in the render didn't have a model (like chests) we draw them here. This renders AND draws them, so more expensive than caching, but I don't think we have a choice
-        fakeRenderingWorld = new FakeRenderingWorld(player.level(), statePosCache, renderPos);
-        for (StatePos pos : statePosCache.stream().filter(pos -> !isModelRender(pos.state)).toList()) {
-            if (pos.state.isAir()) continue;
-            matrix.pushPose();
-            matrix.translate(-projectedView.x(), -projectedView.y(), -projectedView.z());
-            matrix.translate(renderPos.getX(), renderPos.getY(), renderPos.getZ());
-            matrix.translate(pos.pos.getX(), pos.pos.getY(), pos.pos.getZ());
-            //MyRenderMethods.renderBETransparent(mockBuilderWorld.getBlockState(pos.pos), matrix, buffersource, 15728640, 655360, 0.5f);
+        //If any of the blocks in the render didn't have a model (like chests) we draw them here.
+        if (!nonModelCache.isEmpty() && fakeRenderingWorld != null) {
+            MyRenderMethods.MultiplyAlphaRenderTypeBuffer multiplyAlphaRenderTypeBuffer = new MyRenderMethods.MultiplyAlphaRenderTypeBuffer(buffersource, 0.5f);
             BlockEntityRenderDispatcher blockEntityRenderer = Minecraft.getInstance().getBlockEntityRenderDispatcher();
-            BlockEntity blockEntity = fakeRenderingWorld.getBlockEntity(pos.pos);
-            if (blockEntity != null)
-                blockEntityRenderer.render(blockEntity, 0, matrix, multiplyAlphaRenderTypeBuffer);
-            else
-                MyRenderMethods.renderBETransparent(fakeRenderingWorld.getBlockState(pos.pos), matrix, buffersource, 15728640, 655360, 0.5f);
-            matrix.popPose();
+            for (int i = 0, n = nonModelCache.size(); i < n; i++) {
+                StatePos pos = nonModelCache.get(i);
+                if (pos.state.isAir()) continue;
+                matrix.pushPose();
+                matrix.translate(-projectedView.x(), -projectedView.y(), -projectedView.z());
+                matrix.translate(renderPos.getX(), renderPos.getY(), renderPos.getZ());
+                matrix.translate(pos.pos.getX(), pos.pos.getY(), pos.pos.getZ());
+                BlockEntity blockEntity = fakeRenderingWorld.getBlockEntity(pos.pos);
+                if (blockEntity != null)
+                    blockEntityRenderer.render(blockEntity, 0, matrix, multiplyAlphaRenderTypeBuffer);
+                else
+                    MyRenderMethods.renderBETransparent(fakeRenderingWorld.getBlockState(pos.pos), matrix, buffersource, 15728640, 655360, 0.5f);
+                matrix.popPose();
+            }
+            buffersource.endBatch();
         }
 
         //Fluid Rendering
@@ -346,20 +387,22 @@ public class VBORenderer {
             int availableItems = BuildingUtils.countItemStacks(player, findStack);
             long energyStored = BuildingUtils.getEnergyStored(gadget);
             long energyCost = BuildingUtils.getEnergyCost(gadget);
+            boolean drewOverlay = false;
+            VertexConsumer builder = buffersource.getBuffer(OurRenderTypes.MissingBlockOverlay);
             for (StatePos statePos : buildList) {
                 if (availableItems <= 0 || energyStored < energyCost) {
                     matrix.pushPose();
                     matrix.translate(-projectedView.x(), -projectedView.y(), -projectedView.z());
                     matrix.translate(renderPos.getX(), renderPos.getY(), renderPos.getZ());
-                    VertexConsumer builder = buffersource.getBuffer(OurRenderTypes.MissingBlockOverlay);
-                    //if (hasBound)
-                    //    MyRenderMethods.renderBoxSolid(evt.getPoseStack().last().pose(), builder, statePos.pos, 1, 1, 0, 0.35f);
-                    //else
                     MyRenderMethods.renderBoxSolid(evt.getPoseStack().last().pose(), builder, statePos.pos, 1, 0, 0, 0.35f);
                     matrix.popPose();
+                    drewOverlay = true;
                 }
                 availableItems--;
                 energyStored -= energyCost;
+            }
+            if (drewOverlay) {
+                buffersource.endBatch(OurRenderTypes.MissingBlockOverlay);
             }
         }
     }
