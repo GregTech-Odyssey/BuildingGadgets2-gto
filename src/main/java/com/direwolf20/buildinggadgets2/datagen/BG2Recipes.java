@@ -21,7 +21,7 @@ public class BG2Recipes extends RecipeProvider {
     @Override
     protected void buildRecipes(Consumer<FinishedRecipe> consumer) {
         //Gadgets
-        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, Registration.Building_Gadget.get())
+        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, Registration.Matter_Manipulator.get())
                 .pattern("iri")
                 .pattern("drd")
                 .pattern("ili")
@@ -31,54 +31,6 @@ public class BG2Recipes extends RecipeProvider {
                 .define('l', Tags.Items.GEMS_LAPIS)
                 .group("buildinggadgets2")
                 .unlockedBy("has_diamond", InventoryChangeTrigger.TriggerInstance.hasItems(Items.DIAMOND))
-                .save(consumer);
-
-        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, Registration.Exchanging_Gadget.get())
-                .pattern("iri")
-                .pattern("dld")
-                .pattern("ili")
-                .define('r', Tags.Items.DUSTS_REDSTONE)
-                .define('i', Tags.Items.INGOTS_IRON)
-                .define('d', Tags.Items.GEMS_DIAMOND)
-                .define('l', Tags.Items.GEMS_LAPIS)
-                .group("buildinggadgets2")
-                .unlockedBy("has_diamond", InventoryChangeTrigger.TriggerInstance.hasItems(Items.DIAMOND))
-                .save(consumer);
-
-        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, Registration.CopyPaste_Gadget.get())
-                .pattern("iri")
-                .pattern("ere")
-                .pattern("ili")
-                .define('r', Tags.Items.DUSTS_REDSTONE)
-                .define('i', Tags.Items.INGOTS_IRON)
-                .define('e', Tags.Items.GEMS_EMERALD)
-                .define('l', Tags.Items.GEMS_LAPIS)
-                .group("buildinggadgets2")
-                .unlockedBy("has_emerald", InventoryChangeTrigger.TriggerInstance.hasItems(Items.EMERALD))
-                .save(consumer);
-
-        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, Registration.Destruction_Gadget.get())
-                .pattern("iri")
-                .pattern("ere")
-                .pattern("ili")
-                .define('r', Tags.Items.DUSTS_REDSTONE)
-                .define('i', Tags.Items.INGOTS_IRON)
-                .define('e', Tags.Items.ENDER_PEARLS)
-                .define('l', Tags.Items.GEMS_LAPIS)
-                .group("buildinggadgets2")
-                .unlockedBy("has_ender_pearl", InventoryChangeTrigger.TriggerInstance.hasItems(Items.ENDER_PEARL))
-                .save(consumer);
-
-        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, Registration.CutPaste_Gadget.get())
-                .pattern("iri")
-                .pattern("srs")
-                .pattern("ili")
-                .define('r', Tags.Items.DUSTS_REDSTONE)
-                .define('i', Tags.Items.INGOTS_IRON)
-                .define('s', Items.SHEARS)
-                .define('l', Tags.Items.GEMS_LAPIS)
-                .group("buildinggadgets2")
-                .unlockedBy("has_shear", InventoryChangeTrigger.TriggerInstance.hasItems(Items.SHEARS))
                 .save(consumer);
 
         //Blocks

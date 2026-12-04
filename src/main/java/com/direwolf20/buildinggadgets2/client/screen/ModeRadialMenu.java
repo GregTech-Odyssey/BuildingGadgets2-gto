@@ -7,6 +7,7 @@ package com.direwolf20.buildinggadgets2.client.screen;
 
 import com.direwolf20.buildinggadgets2.BuildingGadgets2;
 import com.direwolf20.buildinggadgets2.api.gadgets.GadgetModes;
+import com.direwolf20.buildinggadgets2.api.gadgets.GadgetTarget;
 import com.direwolf20.buildinggadgets2.client.KeyBindings;
 import com.direwolf20.buildinggadgets2.client.OurSounds;
 import com.direwolf20.buildinggadgets2.client.renderer.OurRenderTypes;
@@ -81,7 +82,7 @@ public class ModeRadialMenu extends Screen {
 
     public void setSocketable(ItemStack stack) {
         if (stack.getItem() instanceof BaseGadget actualGadget) {
-            this.segments = GadgetModes.INSTANCE.getModesForGadget(actualGadget.gadgetTarget()).size();
+            this.segments = GadgetModes.INSTANCE.getModesForGadget(actualGadget.gadgetTarget(stack)).size();
         }
     }
 
@@ -90,12 +91,38 @@ public class ModeRadialMenu extends Screen {
         ItemStack tool = this.getGadget();
         renderType = GadgetNBT.getRenderType(tool);
         if (tool.getItem() instanceof BaseGadget actualGadget) {
-            ImmutableSortedSet<BaseMode> modesForGadget = GadgetModes.INSTANCE.getModesForGadget(actualGadget.gadgetTarget());
-            arrayOfModes = new ArrayList<>(modesForGadget); // This is required to work with index's
+            ImmutableSortedSet<BaseMode> modesForGadget = GadgetModes.INSTANCE.getModesForGadget(actualGadget.gadgetTarget(tool));
+            arrayOfModes = new ArrayList<>(modesForGadget);
+            this.segments = arrayOfModes.size();
+            this.mode = arrayOfModes.isEmpty() ? null : GadgetNBT.getMode(tool);
         } else {
             return;
         }
         this.conditionalButtons.clear();
+
+        // Top bar: GTNH Matter Manipulator mode category switcher
+        GadgetTarget activeTarget = MatterManipulatorItem.getActiveTarget(tool);
+        GadgetTarget[] allTargets = GadgetTarget.values();
+        int btnW = 62;
+        int gap = 4;
+        int totalW = allTargets.length * btnW + (allTargets.length - 1) * gap;
+        int startX = width / 2 - totalW / 2;
+        int topY = Math.max(8, height / 2 - 115);
+        boolean creative = getMinecraft().player != null && getMinecraft().player.isCreative();
+        for (int i = 0; i < allTargets.length; i++) {
+            final GadgetTarget target = allTargets[i];
+            boolean unlocked = MatterManipulatorItem.isTargetUnlocked(tool, target, creative);
+            Component label = Component.translatable("buildinggadgets2.target." + target.name().toLowerCase(java.util.Locale.ROOT));
+            Button catBtn = Button.builder(label, b -> {
+                if (!unlocked) return;
+                PacketHandler.sendToServer(new PacketSwitchTarget(target));
+                MatterManipulatorItem.setActiveTarget(tool, target);
+                OurSounds.playSound(Registration.BEEP.get());
+                this.rebuildWidgets();
+            }).pos(startX + i * (btnW + gap), topY).size(btnW, 18).build();
+            catBtn.active = unlocked && target != activeTarget;
+            this.addRenderableWidget(catBtn);
+        }
 
         Button rayTrace = new PositionedIconActionable(Component.translatable("buildinggadgets2.radialmenu.raytracefluids"), "raytrace_fluid", ScreenPosition.RIGHT, send -> {
             if (send)
@@ -105,8 +132,8 @@ public class ModeRadialMenu extends Screen {
         });
         this.addRenderableWidget(rayTrace);
 
-        //Building Gadget Only
-        if (tool.getItem() instanceof GadgetBuilding) {
+        //Building Mode Only
+        if (activeTarget == GadgetTarget.BUILDING) {
             Button placeOnTop = new PositionedIconActionable(Component.translatable("buildinggadgets2.screen.placeatop"), "building_place_atop", ScreenPosition.RIGHT, true, send -> {
                 if (send)
                     PacketHandler.sendToServer(new PacketToggleSetting("placeontop"));
@@ -116,17 +143,17 @@ public class ModeRadialMenu extends Screen {
             this.addRenderableWidget(placeOnTop);
         }
 
-        //Building and Exchanging Gadget Only
-        if (tool.getItem() instanceof GadgetBuilding || tool.getItem() instanceof GadgetExchanger) {
+        //Building and Exchanging Mode Only
+        if (activeTarget == GadgetTarget.BUILDING || activeTarget == GadgetTarget.EXCHANGING) {
             int widthSlider = 82;
-            IncrementalSliderWidget sliderRange = new IncrementalSliderWidget(width / 2 - widthSlider / 2, height / 2 + 72, widthSlider, 14, 1, /*Config.GADGETS.maxRange.get()*/15, Component.translatable("buildinggadgets2.gui.range").append(": "), GadgetNBT.getToolRange(tool), slider -> {
+            IncrementalSliderWidget sliderRange = new IncrementalSliderWidget(width / 2 - widthSlider / 2, height / 2 + 72, widthSlider, 14, 1, 15, Component.translatable("buildinggadgets2.gui.range").append(": "), GadgetNBT.getToolRange(tool), slider -> {
                 sendRangeUpdate(slider.getValueInt());
             });
             sliderRange.getComponents().forEach(this::addRenderableWidget);
         }
 
-        //Exchanging Gadget Only
-        if (tool.getItem() instanceof GadgetExchanger) {
+        //Exchanging Mode Only
+        if (activeTarget == GadgetTarget.EXCHANGING) {
             Button affectTiles = new PositionedIconActionable(Component.translatable("buildinggadgets2.screen.affecttiles"), "affecttiles", ScreenPosition.RIGHT, true, send -> {
                 if (send)
                     PacketHandler.sendToServer(new PacketToggleSetting("affecttiles"));
@@ -136,8 +163,17 @@ public class ModeRadialMenu extends Screen {
             this.addRenderableWidget(affectTiles);
         }
 
-        //Cut Paste Gadget Only
-        if (tool.getItem() instanceof GadgetCutPaste) {
+        //Destruction Mode Only
+        if (activeTarget == GadgetTarget.DESTRUCTION) {
+            this.addRenderableWidget(new PositionedIconActionable(Component.translatable("buildinggadgets2.radialmenu.copypastemenu"), "copypaste_opengui", ScreenPosition.RIGHT, false, send -> {
+                if (!send) return false;
+                ScreenOpener.openDestructionScreen(tool);
+                return true;
+            }));
+        }
+
+        //Cut Paste (Move) Mode Only
+        if (activeTarget == GadgetTarget.CUTPASTE) {
             addRenderableWidget(new PositionedIconActionable(Component.translatable("buildinggadgets2.radialmenu.cut"), "cut", ScreenPosition.LEFT, false, send -> {
                 if (send) {
                     if (GadgetNBT.hasCopyUUID(tool) && !cutForSure) {
@@ -156,12 +192,12 @@ public class ModeRadialMenu extends Screen {
             }));
         }
 
-        //Copy Paste Gadget Only
-        if (tool.getItem() instanceof GadgetCopyPaste) {
+        //Copy Paste Mode Only
+        if (activeTarget == GadgetTarget.COPYPASTE) {
             Button materialList = new PositionedIconActionable(Component.translatable("buildinggadgets2.radialmenu.materiallist"), "copypaste_materiallist", ScreenPosition.RIGHT, false, send -> {
                 if (send) {
-                    var mode = GadgetNBT.getMode(tool);
-                    if (GadgetNBT.hasCopyUUID(tool) && mode.getId().getPath().equals("paste")) {
+                    var current = GadgetNBT.getMode(tool);
+                    if (GadgetNBT.hasCopyUUID(tool) && current.getId().getPath().equals("paste")) {
                         getMinecraft().setScreen(new MaterialListGUI(tool));
                     }
                 }
@@ -172,8 +208,8 @@ public class ModeRadialMenu extends Screen {
             conditionalButtons.add(materialList);
         }
 
-        //Cut Paste or Copy Paste Gadget Only
-        if (tool.getItem() instanceof GadgetCutPaste || tool.getItem() instanceof GadgetCopyPaste) {
+        //Cut Paste or Copy Paste Mode Only
+        if (activeTarget == GadgetTarget.CUTPASTE || activeTarget == GadgetTarget.COPYPASTE) {
             Button pastereplace = new PositionedIconActionable(Component.translatable("buildinggadgets2.screen.paste_replace"), "paste_replace", ScreenPosition.RIGHT, true, send -> {
                 if (send)
                     PacketHandler.sendToServer(new PacketToggleSetting("pastereplace"));
@@ -189,7 +225,7 @@ public class ModeRadialMenu extends Screen {
                 assert this.getMinecraft().player != null;
 
                 getMinecraft().player.closeContainer();
-                if (mode.getId().getPath().equals("paste"))
+                if (mode != null && mode.getId().getPath().equals("paste"))
                     getMinecraft().setScreen(new PasteGUI(tool));
                 else
                     getMinecraft().setScreen(new CopyGUI(tool));
@@ -204,8 +240,8 @@ public class ModeRadialMenu extends Screen {
             }));
         }
 
-        //Everything but Cut and Paste Gadget
-        if (!(tool.getItem() instanceof GadgetCutPaste)) {
+        //Everything but Cut and Paste Mode
+        if (activeTarget != GadgetTarget.CUTPASTE) {
             Button undo_button = new PositionedIconActionable(Component.translatable("buildinggadgets2.radialmenu.undo"), "undo", ScreenPosition.LEFT, false, send -> {
                 if (send)
                     PacketHandler.sendToServer(new PacketUndo());
@@ -435,7 +471,7 @@ public class ModeRadialMenu extends Screen {
         float s = 1.8F * fract;
         matrices.pushPose();
         matrices.scale(s, s, s);
-        matrices.translate(x / s - (tool.getItem() instanceof GadgetCopyPaste ? 8 : 8.5), y / s - 8, 440);
+        matrices.translate(x / s - (MatterManipulatorItem.isCopyPaste(tool) ? 8 : 8.5), y / s - 8, 440);
         guiGraphics.renderItem(tool, 0, 0);
         matrices.popPose();
     }
@@ -445,7 +481,7 @@ public class ModeRadialMenu extends Screen {
     }
 
     private void changeMode() {
-        if (this.slotSelected >= 0) {
+        if (this.slotSelected >= 0 && this.slotSelected < arrayOfModes.size()) {
             assert getMinecraft().player != null;
             PacketHandler.sendToServer(new PacketModeSwitch(arrayOfModes.get(this.slotSelected).getId(), false));
             mode = arrayOfModes.get(this.slotSelected);
@@ -477,12 +513,12 @@ public class ModeRadialMenu extends Screen {
         boolean changed = false;
         for (Button button : this.conditionalButtons) {
             if (button.getMessage().equals(Component.translatable("buildinggadgets2.radialmenu.fuzzy")) || button.getMessage().equals(Component.translatable("buildinggadgets2.radialmenu.connected_area"))) {
-                if (tool.getItem() instanceof GadgetBuilding)
-                    showButton = mode.getId().getPath().equals("surface");
+                if (MatterManipulatorItem.isBuilding(tool))
+                    showButton = mode != null && mode.getId().getPath().equals("surface");
                 else
-                    showButton = tool.getItem() instanceof GadgetExchanger;
+                    showButton = MatterManipulatorItem.isExchanging(tool);
             } else if (button.getMessage().equals(Component.translatable("buildinggadgets2.radialmenu.materiallist"))) {
-                showButton = mode.getId().getPath().equals("paste");
+                showButton = mode != null && mode.getId().getPath().equals("paste");
             }
             if (button.visible != showButton) {
                 button.visible = showButton;

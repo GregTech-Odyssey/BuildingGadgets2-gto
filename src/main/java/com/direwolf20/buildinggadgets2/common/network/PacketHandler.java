@@ -44,6 +44,7 @@ public class PacketHandler {
         HANDLER.registerMessage(id++, PacketSendPasteBatches.class, PacketSendPasteBatches::encode, PacketSendPasteBatches::decode, PacketSendPasteBatches::handle);
         HANDLER.registerMessage(id++, PacketRotate.class, PacketRotate::encode, PacketRotate::decode, PacketRotate::handle);
         HANDLER.registerMessage(id++, PacketOrderMissingMaterials.class, PacketOrderMissingMaterials::encode, PacketOrderMissingMaterials::decode, PacketOrderMissingMaterials::handle);
+        HANDLER.registerMessage(id++, PacketSwitchTarget.class, PacketSwitchTarget::encode, PacketSwitchTarget::decode, PacketSwitchTarget::handle);
 
         //Client Side
         HANDLER.registerMessage(id++, PacketSendCopyData.class, PacketSendCopyData::encode, PacketSendCopyData::decode, PacketSendCopyData.Handler::handle);

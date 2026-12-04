@@ -28,7 +28,7 @@ import net.minecraftforge.fluids.FluidStack;
 
 import java.util.*;
 
-import static com.direwolf20.buildinggadgets2.common.items.GadgetCutPaste.customCutValidation;
+import static com.direwolf20.buildinggadgets2.common.items.MatterManipulatorItem.customCutValidation;
 import static com.direwolf20.buildinggadgets2.util.BuildingUtils.*;
 
 public class ServerTickHandler {

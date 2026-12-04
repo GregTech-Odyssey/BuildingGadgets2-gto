@@ -214,7 +214,8 @@ public abstract class BaseGadget extends Item implements IComponentItem {
     }
 
     public ResourceLocation rotateModes(ItemStack stack) {
-        ImmutableSortedSet<BaseMode> modesForGadget = GadgetModes.INSTANCE.getModesForGadget(this.gadgetTarget());
+        ImmutableSortedSet<BaseMode> modesForGadget = GadgetModes.INSTANCE.getModesForGadget(this.gadgetTarget(stack));
+        if (modesForGadget.isEmpty()) return GadgetNBT.getMode(stack).getId();
         var arrayOfModes = new ArrayList<>(modesForGadget);
         var currentMode = GadgetNBT.getMode(stack);
 
@@ -228,6 +229,10 @@ public abstract class BaseGadget extends Item implements IComponentItem {
         GadgetNBT.setMode(stack, mode);
 
         return mode.getId();
+    }
+
+    public GadgetTarget gadgetTarget(ItemStack stack) {
+        return gadgetTarget();
     }
 
     public abstract GadgetTarget gadgetTarget();

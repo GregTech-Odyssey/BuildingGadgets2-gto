@@ -319,8 +319,8 @@ public class GadgetNBT {
     public static boolean getPasteReplace(ItemStack stack) {
         CompoundTag tag = stack.getTag();
         if (tag == null || !tag.contains("pastereplace")) {
-            if (stack.getItem() instanceof GadgetCutPaste)
-                return toggleSetting(stack, "pastereplace"); //Make PasteReplace true by default for cut/paste gadget
+            if (MatterManipulatorItem.isCutPaste(stack))
+                return toggleSetting(stack, "pastereplace");
             else
                 return false;
         }
@@ -367,42 +367,34 @@ public class GadgetNBT {
      * @return the correct mode for the gadget based on the gadget modes registry
      */
     public static BaseMode getMode(ItemStack stack) {
-        // Checks if the current item if a gadget, if it's not, throw the game! You shouldn't be using this if you're not a gadget!
         Preconditions.checkArgument(stack.getItem() instanceof BaseGadget, "You can not get a mode of a non-gadget item");
 
         String mode = stack.getOrCreateTag().getString("mode");
-        GadgetTarget gadgetTarget = ((BaseGadget) stack.getItem()).gadgetTarget();
+        GadgetTarget gadgetTarget = ((BaseGadget) stack.getItem()).gadgetTarget(stack);
 
         ImmutableSortedSet<BaseMode> modesForGadget = GadgetModes.INSTANCE.getModesForGadget(gadgetTarget);
+        if (modesForGadget.isEmpty()) {
+            return new com.direwolf20.buildinggadgets2.util.modes.BuildToMe();
+        }
         if (mode.isEmpty()) {
-            if (stack.getItem() instanceof GadgetBuilding)
-                return modesForGadget.stream()
-                        .filter(m -> m.getId().equals("build_to_me"))
-                        .findFirst()
-                        .orElse(modesForGadget.first());
-            if (stack.getItem() instanceof GadgetExchanger)
-                return modesForGadget.stream()
-                        .filter(m -> m.getId().equals("surface"))
-                        .findFirst()
-                        .orElse(modesForGadget.first());
-            if (stack.getItem() instanceof GadgetCutPaste)
-                return modesForGadget.stream()
-                        .filter(m -> m.getId().equals("cut"))
-                        .findFirst()
-                        .orElse(modesForGadget.first());
-            if (stack.getItem() instanceof GadgetCopyPaste)
-                return modesForGadget.stream()
-                        .filter(m -> m.getId().equals("copy"))
-                        .findFirst()
-                        .orElse(modesForGadget.first());
+            String defaultPath = switch (gadgetTarget) {
+                case BUILDING -> "build_to_me";
+                case EXCHANGING -> "surface";
+                case CUTPASTE -> "cut";
+                case COPYPASTE -> "copy";
+                case DESTRUCTION -> "";
+            };
+            for (BaseMode m : modesForGadget) {
+                if (m.getId().getPath().equals(defaultPath)) return m;
+            }
             return modesForGadget.first();
         }
 
         var id = new ResourceLocation(mode);
-        return modesForGadget.stream()
-                .filter(m -> m.getId().equals(id))
-                .findFirst()
-                .orElse(modesForGadget.first());
+        for (BaseMode m : modesForGadget) {
+            if (m.getId().equals(id)) return m;
+        }
+        return modesForGadget.first();
     }
 
     public static void setMode(ItemStack gadget, BaseMode mode) {

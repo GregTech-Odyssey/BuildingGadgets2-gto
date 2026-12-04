@@ -5,7 +5,7 @@ import com.direwolf20.buildinggadgets2.client.KeyBindings;
 import com.direwolf20.buildinggadgets2.client.screen.DestructionGUI;
 import com.direwolf20.buildinggadgets2.client.screen.ModeRadialMenu;
 import com.direwolf20.buildinggadgets2.common.items.BaseGadget;
-import com.direwolf20.buildinggadgets2.common.items.GadgetDestruction;
+import com.direwolf20.buildinggadgets2.common.items.MatterManipulatorItem;
 import com.direwolf20.buildinggadgets2.common.network.PacketHandler;
 import com.direwolf20.buildinggadgets2.common.network.packets.PacketAnchor;
 import com.direwolf20.buildinggadgets2.common.network.packets.PacketRangeChange;
@@ -42,7 +42,7 @@ public class EventKeyInput {
         KeyMapping mode = KeyBindings.menuSettings;
         if (!(mc.screen instanceof ModeRadialMenu) && mode.consumeClick() && ((mode.getKeyModifier() == KeyModifier.NONE
                 && KeyModifier.getActiveModifier() == KeyModifier.NONE) || mode.getKeyModifier() != KeyModifier.NONE)) {
-            if (tool.getItem() instanceof GadgetDestruction)
+            if (MatterManipulatorItem.isDestruction(tool))
                 mc.setScreen(new DestructionGUI(tool, true));
             else
                 mc.setScreen(new ModeRadialMenu(tool));

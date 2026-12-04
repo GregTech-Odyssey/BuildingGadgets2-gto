@@ -12,8 +12,7 @@ import com.direwolf20.buildinggadgets2.client.renderer.VBORenderer;
 import com.direwolf20.buildinggadgets2.client.screen.widgets.ScrollingMaterialList;
 import com.direwolf20.buildinggadgets2.common.blockentities.TemplateManagerBE;
 import com.direwolf20.buildinggadgets2.common.containers.TemplateManagerContainer;
-import com.direwolf20.buildinggadgets2.common.items.GadgetCopyPaste;
-import com.direwolf20.buildinggadgets2.common.items.GadgetCutPaste;
+import com.direwolf20.buildinggadgets2.common.items.MatterManipulatorItem;
 import com.direwolf20.buildinggadgets2.common.items.Redprint;
 import com.direwolf20.buildinggadgets2.common.items.TemplateItem;
 import com.direwolf20.buildinggadgets2.common.network.PacketHandler;
@@ -173,7 +172,7 @@ public class TemplateManagerGUI extends AbstractContainerScreen<TemplateManagerC
     public boolean updatePanelIfNeeded() {
         ItemStack gadget = container.getSlot(renderSlot).getItem();
         UUID gadgetUUID = GadgetNBT.getUUID(gadget);
-        if (gadget.isEmpty() || !(gadget.getItem() instanceof GadgetCopyPaste || gadget.getItem() instanceof TemplateItem  || gadget.getItem() instanceof Redprint || gadget.getItem() instanceof GadgetCutPaste)) {
+        if (gadget.isEmpty() || !(gadget.getItem() instanceof MatterManipulatorItem || gadget.getItem() instanceof TemplateItem || gadget.getItem() instanceof Redprint)) {
             //vertexBuffers = null; //Clear vertex buffers when player removes item from the slot we're rendering
             copyPasteUUIDCache = UUID.randomUUID(); //Randomize the cached UUID so it rebuilds for next time
             resetViewport();

@@ -31,23 +31,26 @@ public class ModSetup {
     public static DeferredRegister<CreativeModeTab> TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, BuildingGadgets2.MODID);
     public static RegistryObject<CreativeModeTab> TAB_BUILDINGGADGETS2 = TABS.register(TAB_NAME, () -> CreativeModeTab.builder()
             .title(Component.literal("Building Gadgets 2"))
-            .icon(() -> new ItemStack(Registration.Building_Gadget.get()))
+            .icon(() -> new ItemStack(Registration.Matter_Manipulator.get()))
             .withTabsBefore(CreativeModeTabs.SPAWN_EGGS)
             .displayItems((featureFlags, output) -> {
                 Registration.ITEMS.getEntries().forEach(e -> {
                     Item item = e.get();
-                    output.accept(item);
                     if (item instanceof BaseGadget) {
-                        ItemStack charged = new ItemStack(item);
-                        IElectricItem electricItem = GTCapabilityHelper.getElectricItem(charged);
-                        if (electricItem != null) {
-                            electricItem.charge(electricItem.getMaxCharge(), Integer.MAX_VALUE, true, false);
-                            output.accept(charged);
+                        for (GadgetTier tier : GadgetTier.values()) {
+                            ItemStack empty = new ItemStack(item);
+                            GadgetTier.set(empty, tier);
+                            output.accept(empty);
 
-                            ItemStack mk3 = charged.copy();
-                            GadgetTier.set(mk3, GadgetTier.MK3);
-                            output.accept(mk3);
+                            ItemStack charged = empty.copy();
+                            IElectricItem electricItem = GTCapabilityHelper.getElectricItem(charged);
+                            if (electricItem != null) {
+                                electricItem.charge(electricItem.getMaxCharge(), Integer.MAX_VALUE, true, false);
+                                output.accept(charged);
+                            }
                         }
+                    } else {
+                        output.accept(item);
                     }
                 });
             })

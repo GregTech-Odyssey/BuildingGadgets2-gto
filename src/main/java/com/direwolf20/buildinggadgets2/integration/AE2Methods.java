@@ -82,11 +82,7 @@ public class AE2Methods {
     public record GridAccess(IGrid grid, MEStorage storage, IActionSource source) {}
 
     public static void registerItems() {
-        GridLinkables.register(Registration.Building_Gadget.get(), LINKABLE_HANDLER);
-        GridLinkables.register(Registration.Exchanging_Gadget.get(), LINKABLE_HANDLER);
-        GridLinkables.register(Registration.CopyPaste_Gadget.get(), LINKABLE_HANDLER);
-        GridLinkables.register(Registration.CutPaste_Gadget.get(), LINKABLE_HANDLER);
-        GridLinkables.register(Registration.Destruction_Gadget.get(), LINKABLE_HANDLER);
+        GridLinkables.register(Registration.Matter_Manipulator.get(), LINKABLE_HANDLER);
     }
 
     public static class LinkableHandler implements IGridLinkableHandler {

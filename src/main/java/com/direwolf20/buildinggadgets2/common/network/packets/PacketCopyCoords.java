@@ -1,7 +1,7 @@
 package com.direwolf20.buildinggadgets2.common.network.packets;
 
 import com.direwolf20.buildinggadgets2.common.items.BaseGadget;
-import com.direwolf20.buildinggadgets2.common.items.GadgetCopyPaste;
+import com.direwolf20.buildinggadgets2.common.items.MatterManipulatorItem;
 import com.direwolf20.buildinggadgets2.util.GadgetNBT;
 import com.direwolf20.buildinggadgets2.util.VectorHelper;
 import com.direwolf20.buildinggadgets2.util.context.ItemActionContext;
@@ -49,8 +49,8 @@ public class PacketCopyCoords {
             GadgetNBT.setCopyEndPos(gadget, message.endPos);
             BlockHitResult lookingAt = VectorHelper.getLookingAt(sender, gadget);
             ItemActionContext itemContext = new ItemActionContext(lookingAt.getBlockPos(), lookingAt, sender, sender.level(), InteractionHand.MAIN_HAND, gadget);
-            if (gadget.getItem() instanceof GadgetCopyPaste gadgetCopyPaste)
-                gadgetCopyPaste.buildAndStore(itemContext, gadget);
+            if (gadget.getItem() instanceof MatterManipulatorItem manipulator && MatterManipulatorItem.isCopyPaste(gadget))
+                manipulator.buildAndStore(itemContext, gadget);
             //sender.displayClientMessage(Component.literal("Copy set to " + message.startPos + ":" + message.endPos), true);
         });
 

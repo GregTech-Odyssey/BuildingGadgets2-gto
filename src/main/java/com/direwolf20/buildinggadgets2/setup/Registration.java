@@ -54,11 +54,7 @@ public class Registration {
     //public static final RegistryObject<BlockEntityType<LaserConnectorBE>> LaserConnector_BE = BLOCK_ENTITIES.register("laserconnector", () -> BlockEntityType.Builder.of(LaserConnectorBE::new, LaserConnector.get()).build(null));
 
     //Items
-    public static final RegistryObject<Item> Building_Gadget = ITEMS.register("gadget_building", GadgetBuilding::new);
-    public static final RegistryObject<Item> Exchanging_Gadget = ITEMS.register("gadget_exchanging", GadgetExchanger::new);
-    public static final RegistryObject<Item> CopyPaste_Gadget = ITEMS.register("gadget_copy_paste", GadgetCopyPaste::new);
-    public static final RegistryObject<Item> CutPaste_Gadget = ITEMS.register("gadget_cut_paste", GadgetCutPaste::new);
-    public static final RegistryObject<Item> Destruction_Gadget = ITEMS.register("gadget_destruction", GadgetDestruction::new);
+    public static final RegistryObject<Item> Matter_Manipulator = ITEMS.register("matter_manipulator", MatterManipulatorItem::new);
     public static final RegistryObject<Item> Template = ITEMS.register("template", TemplateItem::new);
     public static final RegistryObject<Item> Redprint = ITEMS.register("redprint", Redprint::new);
 

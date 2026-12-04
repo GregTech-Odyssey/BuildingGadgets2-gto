@@ -21,11 +21,7 @@ public class BG2LanguageProvider extends LanguageProvider {
         add(Registration.TemplateManager.get(), "Template Manager");
 
         //Items
-        add(Registration.Building_Gadget.get(), "Building Gadget");
-        add(Registration.Exchanging_Gadget.get(), "Exchanging Gadget");
-        add(Registration.CopyPaste_Gadget.get(), "Copy Paste Gadget");
-        add(Registration.CutPaste_Gadget.get(), "Cut Paste Gadget");
-        add(Registration.Destruction_Gadget.get(), "Destruction Gadget");
+        add(Registration.Matter_Manipulator.get(), "Matter Manipulator");
         add(Registration.Template.get(), "Template");
         add(Registration.Redprint.get(), "Redprint");
 
@@ -56,6 +52,12 @@ public class BG2LanguageProvider extends LanguageProvider {
         add("buildinggadgets2.tooltips.blockstate", "Block: %s");
         add("buildinggadgets2.tooltips.boundto", "Bound to: %s:%s");
         add("buildinggadgets2.tooltips.tier", "Tier: %s | Range: %d | Speed: %d/s");
+        add("buildinggadgets2.tooltips.target", "Function: %s");
+        add("buildinggadgets2.target.building", "Build");
+        add("buildinggadgets2.target.exchanging", "Exchange");
+        add("buildinggadgets2.target.copypaste", "Copy/Paste");
+        add("buildinggadgets2.target.cutpaste", "Move");
+        add("buildinggadgets2.target.destruction", "Remove");
 
 
         //Modes

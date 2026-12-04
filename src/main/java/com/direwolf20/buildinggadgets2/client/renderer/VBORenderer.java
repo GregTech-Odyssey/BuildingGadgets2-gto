@@ -81,7 +81,7 @@ public class VBORenderer {
             drawBoundBox(evt.getPoseStack(), boundTo.blockPos);
 
 
-        if (gadget.getItem() instanceof GadgetCopyPaste || gadget.getItem() instanceof GadgetCutPaste) {
+        if (MatterManipulatorItem.isCopyPaste(gadget) || MatterManipulatorItem.isCutPaste(gadget)) {
             renderPos = renderPos.above();
             renderPos.offset(GadgetNBT.getRelativePaste(gadget));
             if (mode.getId().getPath().equals("copy") || mode.getId().getPath().equals("cut")) {
@@ -103,7 +103,7 @@ public class VBORenderer {
         BlockPos renderPos = anchorPos.equals(GadgetNBT.nullPos) ? lookingAt.getBlockPos() : anchorPos;
         UUID gadgetUUID = GadgetNBT.getUUID(gadget);
 
-        if (gadget.getItem() instanceof GadgetBuilding || gadget.getItem() instanceof GadgetExchanger) {
+        if (MatterManipulatorItem.isBuilding(gadget) || MatterManipulatorItem.isExchanging(gadget)) {
             if (player.level().getBlockState(renderPos).isAir())
                 return false;
             BlockState renderBlockState = GadgetNBT.getGadgetBlockState(gadget);
@@ -118,7 +118,7 @@ public class VBORenderer {
             statePosCache = buildList;
             copyPasteUUIDCache = UUID.randomUUID(); //In case theres an existing copy/Paste render saved, nullify it
             return true;
-        } else if (gadget.getItem() instanceof GadgetCopyPaste || gadget.getItem() instanceof GadgetCutPaste) {
+        } else if (MatterManipulatorItem.isCopyPaste(gadget) || MatterManipulatorItem.isCutPaste(gadget)) {
             renderPos = renderPos.above();
             renderPos.offset(GadgetNBT.getRelativePaste(gadget));
             if (mode.getId().getPath().equals("paste")) { //Paste Mode Only
@@ -250,13 +250,13 @@ public class VBORenderer {
             return;
         ArrayList<StatePos> buildList = new ArrayList<>();
         var mode = GadgetNBT.getMode(gadget);
-        if (gadget.getItem() instanceof GadgetBuilding || gadget.getItem() instanceof GadgetExchanger) {
+        if (MatterManipulatorItem.isBuilding(gadget) || MatterManipulatorItem.isExchanging(gadget)) {
             BlockState renderBlockState = GadgetNBT.getGadgetBlockState(gadget);
             if (renderBlockState.isAir()) return;
             buildList = mode.collect(lookingAt.getDirection(), player, renderPos, renderBlockState);
 
             if (buildList.isEmpty()) return;
-        } else if (gadget.getItem() instanceof GadgetCopyPaste || gadget.getItem() instanceof GadgetCutPaste) {
+        } else if (MatterManipulatorItem.isCopyPaste(gadget) || MatterManipulatorItem.isCutPaste(gadget)) {
             if (mode.getId().getPath().equals("copy") || mode.getId().getPath().equals("cut")) {
                 return; //This is handlded above
             }
@@ -340,7 +340,7 @@ public class VBORenderer {
         //Red Overlay for missing Items
         boolean hasBound = GadgetNBT.getBoundPos(gadget) != null;
         BlockState renderBlockState = GadgetNBT.getGadgetBlockState(gadget);
-        if ((gadget.getItem() instanceof GadgetBuilding || gadget.getItem() instanceof GadgetExchanger) && !player.isCreative() && !hasBound && renderBlockState.getFluidState().isEmpty()) {
+        if ((MatterManipulatorItem.isBuilding(gadget) || MatterManipulatorItem.isExchanging(gadget)) && !player.isCreative() && !hasBound && renderBlockState.getFluidState().isEmpty()) {
 
             ItemStack findStack = GadgetUtils.getItemForBlock(renderBlockState, player.level(), BlockPos.ZERO, player);
             int availableItems = BuildingUtils.countItemStacks(player, findStack);

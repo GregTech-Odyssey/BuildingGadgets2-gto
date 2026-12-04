@@ -11,33 +11,13 @@ public class Config {
 
     public static final String CATEGORY_GENERAL = "general";
     public static final String CATEGORY_POWER = "power";
-    public static final String SUBCATEGORY_BUILDINGGADGET = "building_gadget";
-    public static final String SUBCATEGORY_EXCHANGINGGADGET = "exchanging_gadget";
-    public static final String SUBCATEGORY_CUTPASTEGADGET = "cutpaste_gadget";
-    public static final String SUBCATEGORY_COPYPASTEGADGET = "copypaste_gadget";
-    public static final String SUBCATEGORY_DESTRUCTIONGADGET = "destruction_gadget";
+    public static final String SUBCATEGORY_MATTER_MANIPULATOR = "matter_manipulator";
 
     public static ForgeConfigSpec COMMON_SPEC;
 
-    public static ForgeConfigSpec.LongValue BUILDINGGADGET_MAXPOWER;
-    public static ForgeConfigSpec.LongValue BUILDINGGADGET_COST;
-    public static ForgeConfigSpec.IntValue BUILDINGGADGET_TIER;
-
-    public static ForgeConfigSpec.LongValue EXCHANGINGGADGET_MAXPOWER;
-    public static ForgeConfigSpec.LongValue EXCHANGINGGADGET_COST;
-    public static ForgeConfigSpec.IntValue EXCHANGINGGADGET_TIER;
-
-    public static ForgeConfigSpec.LongValue CUTPASTEGADGET_MAXPOWER;
-    public static ForgeConfigSpec.LongValue CUTPASTEGADGET_NEWCOST;
-    public static ForgeConfigSpec.IntValue CUTPASTEGADGET_TIER;
-
-    public static ForgeConfigSpec.LongValue COPYPASTEGADGET_MAXPOWER;
-    public static ForgeConfigSpec.LongValue COPYPASTEGADGET_COST;
-    public static ForgeConfigSpec.IntValue COPYPASTEGADGET_TIER;
-
-    public static ForgeConfigSpec.LongValue DESTRUCTIONGADGET_MAXPOWER;
-    public static ForgeConfigSpec.LongValue DESTRUCTIONGADGET_COST;
-    public static ForgeConfigSpec.IntValue DESTRUCTIONGADGET_TIER;
+    public static ForgeConfigSpec.LongValue MATTER_MANIPULATOR_MAXPOWER;
+    public static ForgeConfigSpec.LongValue MATTER_MANIPULATOR_COST;
+    public static ForgeConfigSpec.IntValue MATTER_MANIPULATOR_TIER;
 
     public static ForgeConfigSpec.IntValue RAYTRACE_RANGE;
     public static ForgeConfigSpec.BooleanValue DYNAMIC_ENERGY_COST;
@@ -70,49 +50,13 @@ public class Config {
     }
 
     private static void powerConfig() {
-        COMMON_BUILDER.comment("Building Gadget").push(SUBCATEGORY_BUILDINGGADGET);
-        BUILDINGGADGET_MAXPOWER = COMMON_BUILDER.comment("Maximum EU capacity for the Building Gadget")
-                .defineInRange("maxPowerEU", 4_000_000L, 0L, Long.MAX_VALUE);
-        BUILDINGGADGET_COST = COMMON_BUILDER.comment("Base EU cost per block placed")
-                .defineInRange("baseCostEU", 64L, 0L, Long.MAX_VALUE);
-        BUILDINGGADGET_TIER = COMMON_BUILDER.comment("GregTech voltage tier (0=ULV..14=MAX)")
-                .defineInRange("tier", GTValues.HV, GTValues.ULV, GTValues.MAX);
-        COMMON_BUILDER.pop();
-
-        COMMON_BUILDER.comment("Exchanging Gadget").push(SUBCATEGORY_EXCHANGINGGADGET);
-        EXCHANGINGGADGET_MAXPOWER = COMMON_BUILDER.comment("Maximum EU capacity for the Exchanging Gadget")
-                .defineInRange("maxPowerEU", 4_000_000L, 0L, Long.MAX_VALUE);
-        EXCHANGINGGADGET_COST = COMMON_BUILDER.comment("Base EU cost per block exchanged")
-                .defineInRange("baseCostEU", 128L, 0L, Long.MAX_VALUE);
-        EXCHANGINGGADGET_TIER = COMMON_BUILDER.comment("GregTech voltage tier (0=ULV..14=MAX)")
-                .defineInRange("tier", GTValues.HV, GTValues.ULV, GTValues.MAX);
-        COMMON_BUILDER.pop();
-
-        COMMON_BUILDER.comment("Cut Paste Gadget").push(SUBCATEGORY_CUTPASTEGADGET);
-        CUTPASTEGADGET_MAXPOWER = COMMON_BUILDER.comment("Maximum EU capacity for the Cut and Paste Gadget")
+        COMMON_BUILDER.comment("Matter Manipulator").push(SUBCATEGORY_MATTER_MANIPULATOR);
+        MATTER_MANIPULATOR_MAXPOWER = COMMON_BUILDER.comment("Maximum EU capacity for the Matter Manipulator")
                 .defineInRange("maxPowerEU", 64_000_000L, 0L, Long.MAX_VALUE);
-        CUTPASTEGADGET_NEWCOST = COMMON_BUILDER.comment("Base EU cost per block - Checked during CUT, Charged during PASTE")
-                .defineInRange("baseCostEU", 256L, 0L, Long.MAX_VALUE);
-        CUTPASTEGADGET_TIER = COMMON_BUILDER.comment("GregTech voltage tier (0=ULV..14=MAX)")
-                .defineInRange("tier", GTValues.IV, GTValues.ULV, GTValues.MAX);
-        COMMON_BUILDER.pop();
-
-        COMMON_BUILDER.comment("Copy Paste Gadget").push(SUBCATEGORY_COPYPASTEGADGET);
-        COPYPASTEGADGET_MAXPOWER = COMMON_BUILDER.comment("Maximum EU capacity for the Copy and Paste Gadget")
-                .defineInRange("maxPowerEU", 16_000_000L, 0L, Long.MAX_VALUE);
-        COPYPASTEGADGET_COST = COMMON_BUILDER.comment("Base EU cost per block Paste (Copy is Free)")
-                .defineInRange("baseCostEU", 128L, 0L, Long.MAX_VALUE);
-        COPYPASTEGADGET_TIER = COMMON_BUILDER.comment("GregTech voltage tier (0=ULV..14=MAX)")
-                .defineInRange("tier", GTValues.EV, GTValues.ULV, GTValues.MAX);
-        COMMON_BUILDER.pop();
-
-        COMMON_BUILDER.comment("Destruction Gadget").push(SUBCATEGORY_DESTRUCTIONGADGET);
-        DESTRUCTIONGADGET_MAXPOWER = COMMON_BUILDER.comment("Maximum EU capacity for the Destruction Gadget")
-                .defineInRange("maxPowerEU", 16_000_000L, 0L, Long.MAX_VALUE);
-        DESTRUCTIONGADGET_COST = COMMON_BUILDER.comment("Base EU cost per block Destroyed")
-                .defineInRange("baseCostEU", 256L, 0L, Long.MAX_VALUE);
-        DESTRUCTIONGADGET_TIER = COMMON_BUILDER.comment("GregTech voltage tier (0=ULV..14=MAX)")
-                .defineInRange("tier", GTValues.EV, GTValues.ULV, GTValues.MAX);
+        MATTER_MANIPULATOR_COST = COMMON_BUILDER.comment("Base EU cost per block operation")
+                .defineInRange("baseCostEU", 64L, 0L, Long.MAX_VALUE);
+        MATTER_MANIPULATOR_TIER = COMMON_BUILDER.comment("GregTech voltage tier (0=ULV..14=MAX)")
+                .defineInRange("tier", GTValues.ZPM, GTValues.ULV, GTValues.MAX);
         COMMON_BUILDER.pop();
     }
 }

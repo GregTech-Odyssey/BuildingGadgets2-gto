@@ -4,7 +4,7 @@ import com.direwolf20.buildinggadgets2.api.gadgets.GadgetTier;
 import com.direwolf20.buildinggadgets2.common.events.ServerBuildList;
 import com.direwolf20.buildinggadgets2.common.events.ServerTickHandler;
 import com.direwolf20.buildinggadgets2.common.items.BaseGadget;
-import com.direwolf20.buildinggadgets2.common.items.GadgetBuilding;
+import com.direwolf20.buildinggadgets2.common.items.MatterManipulatorItem;
 import com.direwolf20.buildinggadgets2.common.worlddata.BG2Data;
 import com.direwolf20.buildinggadgets2.integration.AE2Methods;
 import com.direwolf20.buildinggadgets2.integration.AE2PartIntegration;
@@ -514,7 +514,7 @@ public class BuildingUtils {
                 continue; //Chunk Protection like spawn and FTB Utils
             if (!level.getBlockState(blockPos.offset(lookingAt)).canBeReplaced())
                 continue; //Skip this block if it can't be placed (Avoids using energy)
-            if (gadget.getItem() instanceof GadgetBuilding && needItems && !pos.state.canSurvive(level, blockPos.offset(lookingAt)))
+            if (MatterManipulatorItem.isBuilding(gadget) && needItems && !pos.state.canSurvive(level, blockPos.offset(lookingAt)))
                 continue; //Don't do this validation for copy/paste
             if (pos.state.getFluidState().isEmpty()) { //Check for items
                 if (!player.isCreative() && needItems && !AE2PartIntegration.isCableBus(pos.state)) { //AE2 cable bus parts are consumed inside AE2PartIntegration#applyParts
@@ -562,7 +562,7 @@ public class BuildingUtils {
                 continue; //No need to replace blocks if they already match!
             if (!GadgetUtils.isValidBlockState(level.getBlockState(blockPos.offset(lookingAt)), level, blockPos))
                 continue;
-            if (gadget.getItem() instanceof GadgetBuilding && needItems && !pos.state.canSurvive(level, blockPos.offset(lookingAt)))
+            if (MatterManipulatorItem.isBuilding(gadget) && needItems && !pos.state.canSurvive(level, blockPos.offset(lookingAt)))
                 continue;  //Don't do this validation for copy/paste
             if (pos.state.getFluidState().isEmpty()) { //Check for items
                 if (!player.isCreative() && needItems && !pos.state.isAir() && !AE2PartIntegration.isCableBus(pos.state)) {

@@ -1,6 +1,7 @@
 package com.direwolf20.buildinggadgets2.common.network.packets;
 
 import com.direwolf20.buildinggadgets2.common.containers.TemplateManagerContainer;
+import com.direwolf20.buildinggadgets2.common.items.MatterManipulatorItem;
 import com.direwolf20.buildinggadgets2.common.network.PacketHandler;
 import com.direwolf20.buildinggadgets2.common.worlddata.BG2Data;
 import com.direwolf20.buildinggadgets2.setup.Registration;
@@ -146,13 +147,13 @@ public class PacketUpdateTemplateManager {
                     playSound(sender, Holder.direct(SoundEvent.createVariableRangeEvent(new ResourceLocation(SoundEvents.WAXED_SIGN_INTERACT_FAIL.getLocation().toString()))));
                     return;
                 }
-                if (templateStack.is(Registration.Redprint.get()) && !gadgetStack.is(Registration.CutPaste_Gadget.get())) {
+                if (templateStack.is(Registration.Redprint.get()) && !MatterManipulatorItem.isCutPaste(gadgetStack)) {
                     playSound(sender, Holder.direct(SoundEvent.createVariableRangeEvent(new ResourceLocation(SoundEvents.WAXED_SIGN_INTERACT_FAIL.getLocation().toString()))));
-                    return; //Redprints can only go onto Cut and Paste gadgets
+                    return; //Redprints can only go onto Cut/Move mode
                 }
-                if (gadgetStack.is(Registration.CutPaste_Gadget.get()) && !templateStack.is(Registration.Redprint.get())) {
+                if (MatterManipulatorItem.isCutPaste(gadgetStack) && !templateStack.is(Registration.Redprint.get())) {
                     playSound(sender, Holder.direct(SoundEvent.createVariableRangeEvent(new ResourceLocation(SoundEvents.WAXED_SIGN_INTERACT_FAIL.getLocation().toString()))));
-                    return; //Cut and Paste gadgets can only be loaded from Redprints
+                    return; //Cut/Move mode can only be loaded from Redprints
                 }
                 copyData(sender, templateStack, gadgetStack, message.templateName);
                 GadgetNBT.setTemplateName(gadgetStack, GadgetNBT.getTemplateName(templateStack)); //Set gadget template name to templatestack name

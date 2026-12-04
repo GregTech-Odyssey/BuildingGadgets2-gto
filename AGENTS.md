@@ -4,7 +4,7 @@
 
 ## 定位与依赖约定
 
-- 保持模组 ID、资源命名空间 `buildinggadgets2`、Java 包名 `com.direwolf20.buildinggadgets2` 以及原有的 5 把工具形态；保留上游原作者（Direwolf20-MC）与参考项目署名及 MIT 许可。
+- 保持模组 ID、资源命名空间 `buildinggadgets2` 与 Java 包名 `com.direwolf20.buildinggadgets2`；原 5 把工具已合并为单一的 `MatterManipulatorItem`（`buildinggadgets2:matter_manipulator`），通过 `GadgetTarget`（`mm_target`）与 `GadgetTier`（`MK0`–`MK3`）在轮盘内切换建造/替换/复制粘贴/移动/拆除；保留上游原作者（Direwolf20-MC）与参考项目署名及 MIT 许可。
 - 强依赖 GTO 的 `gtceu`（及配套 `datasynclib`、`gtoutils`、`ldlib`）与 `ae2`，不要新增对 `GTOCore`、`GTOLib` 的强依赖。
 - 首次编辑或审查 Java 代码前，加载 `nutant-code-style` 并读取相邻 GTOCore 工作区（如 `../GTOCore-Main`）的 `CODING_GUIDELINES.md` 相关章节，完成后按实际 diff 复查。
 - 只以 GTO fork 的实际源码或本仓 `gradle.properties` 指向的依赖字节码为准（GTM 查 `../GregTech-Modern`，AE2 查 `../Applied-Energistics-2-gto`）；不要凭上游源码或记忆写实现。

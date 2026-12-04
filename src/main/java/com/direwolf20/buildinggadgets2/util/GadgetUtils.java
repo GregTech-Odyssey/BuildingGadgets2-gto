@@ -76,7 +76,7 @@ public class GadgetUtils {
             ItemStack gtItem = player != null ? getItemForBlock(blockState, level, blockPos, player) : getSimpleItemForBlock(blockState);
             return gtItem.isEmpty() ? Collections.emptyList() : Collections.singletonList(gtItem);
         }
-        ItemStack tempStack = new ItemStack(Registration.Exchanging_Gadget.get());
+        ItemStack tempStack = new ItemStack(Registration.Matter_Manipulator.get());
         tempStack.enchant(Enchantments.SILK_TOUCH, 1);
         List<ItemStack> drops = new ArrayList<>();
         try {

@@ -2,7 +2,7 @@ package com.direwolf20.buildinggadgets2.common.network.packets;
 
 import com.direwolf20.buildinggadgets2.common.events.ServerTickHandler;
 import com.direwolf20.buildinggadgets2.common.items.BaseGadget;
-import com.direwolf20.buildinggadgets2.common.items.GadgetCutPaste;
+import com.direwolf20.buildinggadgets2.common.items.MatterManipulatorItem;
 import com.direwolf20.buildinggadgets2.common.worlddata.BG2Data;
 import com.direwolf20.buildinggadgets2.util.GadgetNBT;
 import com.direwolf20.buildinggadgets2.util.datatypes.StatePos;
@@ -44,7 +44,7 @@ public class PacketRotate {
 
             UUID gadgetUUID = GadgetNBT.getUUID(gadget);
 
-            if (gadget.getItem() instanceof GadgetCutPaste) {
+            if (MatterManipulatorItem.isCutPaste(gadget)) {
                 if (ServerTickHandler.gadgetWorking(gadgetUUID)) {
                     sender.displayClientMessage(Component.translatable("buildinggadgets2.messages.cutinprogress"), true);
                     return; //If the gadget is mid cut, don't sync data

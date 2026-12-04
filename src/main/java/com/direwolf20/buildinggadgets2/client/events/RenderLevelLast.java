@@ -3,7 +3,7 @@ package com.direwolf20.buildinggadgets2.client.events;
 import com.direwolf20.buildinggadgets2.client.renderer.DestructionRenderer;
 import com.direwolf20.buildinggadgets2.client.renderer.VBORenderer;
 import com.direwolf20.buildinggadgets2.common.items.BaseGadget;
-import com.direwolf20.buildinggadgets2.common.items.GadgetDestruction;
+import com.direwolf20.buildinggadgets2.common.items.MatterManipulatorItem;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -24,7 +24,7 @@ public class RenderLevelLast {
         if (heldItem.isEmpty())
             return;
 
-        if (heldItem.getItem() instanceof GadgetDestruction) {
+        if (MatterManipulatorItem.isDestruction(heldItem)) {
             DestructionRenderer.render(evt, player, heldItem);
         } else {
             VBORenderer.buildRender(evt, player, heldItem);

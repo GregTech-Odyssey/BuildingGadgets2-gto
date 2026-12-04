@@ -1,7 +1,7 @@
 package com.direwolf20.buildinggadgets2.common.network.packets;
 
 import com.direwolf20.buildinggadgets2.common.items.BaseGadget;
-import com.direwolf20.buildinggadgets2.common.items.GadgetDestruction;
+import com.direwolf20.buildinggadgets2.common.items.MatterManipulatorItem;
 import com.direwolf20.buildinggadgets2.util.GadgetNBT;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
@@ -41,7 +41,7 @@ public class PacketDestructionRanges {
             }
 
             ItemStack gadget = BaseGadget.getGadget(sender);
-            if (gadget.isEmpty() || !(gadget.getItem() instanceof GadgetDestruction actualGadget)) {
+            if (gadget.isEmpty() || !MatterManipulatorItem.isDestruction(gadget)) {
                 return;
             }
             GadgetNBT.setToolValue(gadget, message.left, "left");

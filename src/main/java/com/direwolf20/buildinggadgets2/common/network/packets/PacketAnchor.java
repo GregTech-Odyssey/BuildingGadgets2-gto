@@ -1,8 +1,7 @@
 package com.direwolf20.buildinggadgets2.common.network.packets;
 
 import com.direwolf20.buildinggadgets2.common.items.BaseGadget;
-import com.direwolf20.buildinggadgets2.common.items.GadgetBuilding;
-import com.direwolf20.buildinggadgets2.common.items.GadgetExchanger;
+import com.direwolf20.buildinggadgets2.common.items.MatterManipulatorItem;
 import com.direwolf20.buildinggadgets2.util.GadgetNBT;
 import com.direwolf20.buildinggadgets2.util.VectorHelper;
 import com.direwolf20.buildinggadgets2.util.datatypes.StatePos;
@@ -52,7 +51,7 @@ public class PacketAnchor {
                 if (lookingAtState.isAir()) return;
                 GadgetNBT.setAnchorPos(gadget, lookingAtPos);
                 GadgetNBT.setAnchorSide(gadget, lookingAt.getDirection());
-                if (gadget.getItem() instanceof GadgetBuilding || gadget.getItem() instanceof GadgetExchanger) {
+                if (MatterManipulatorItem.isBuilding(gadget) || MatterManipulatorItem.isExchanging(gadget)) {
                     BlockState renderBlockState = GadgetNBT.getGadgetBlockState(gadget);
                     if (renderBlockState.isAir()) return;
                     BaseMode mode = GadgetNBT.getMode(gadget);
