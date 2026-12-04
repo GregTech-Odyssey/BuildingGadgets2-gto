@@ -2,6 +2,7 @@ package com.direwolf20.buildinggadgets2.common.items;
 
 import com.direwolf20.buildinggadgets2.api.gadgets.GadgetModes;
 import com.direwolf20.buildinggadgets2.api.gadgets.GadgetTarget;
+import com.direwolf20.buildinggadgets2.api.gadgets.GadgetTier;
 import com.direwolf20.buildinggadgets2.common.events.ServerTickHandler;
 import com.direwolf20.buildinggadgets2.common.worlddata.BG2Data;
 import com.direwolf20.buildinggadgets2.setup.Config;
@@ -79,6 +80,10 @@ public abstract class BaseGadget extends Item implements IComponentItem {
         this.components = List.copyOf(list);
     }
 
+    public GadgetTier getDefaultGadgetTier() {
+        return GadgetTier.MK1;
+    }
+
     protected abstract long getDefaultEnergyMax();
 
     protected abstract int getDefaultEnergyTier();
@@ -131,6 +136,10 @@ public abstract class BaseGadget extends Item implements IComponentItem {
                 tooltip.add(Component.translatable("buildinggadgets2.tooltips.boundto", boundTo.levelKey.location().getPath(), "[" + boundTo.blockPos.toShortString() + "]").setStyle(Styles.GOLD));
             }
         }
+
+        GadgetTier tier = GadgetTier.get(stack);
+        tooltip.add(Component.translatable("buildinggadgets2.tooltips.tier",
+                tier.displayName, tier.maxRange, tier.blocksPerTick * 20).withStyle(ChatFormatting.AQUA));
 
         IElectricItem electricItem = GTCapabilityHelper.getElectricItem(stack);
         if (electricItem != null) {

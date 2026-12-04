@@ -15,7 +15,11 @@ import com.gregtechceu.gtceu.api.machine.MetaMachine;
 import com.gregtechceu.gtceu.api.machine.feature.IAutoOutputFluid;
 import com.gregtechceu.gtceu.api.machine.feature.IAutoOutputItem;
 import com.gregtechceu.gtceu.api.machine.feature.IMufflableMachine;
+import com.gregtechceu.gtceu.api.machine.feature.IRecipeLogicMachine;
 import com.gregtechceu.gtceu.api.machine.feature.multiblock.IDistinctPart;
+import com.gregtechceu.gtceu.api.machine.multiblock.WorkableMultiblockMachine;
+import com.gregtechceu.gtceu.api.machine.trait.CircuitHandler;
+import com.gregtechceu.gtceu.api.machine.feature.IVoidable.VoidingMode;
 import com.gregtechceu.gtceu.api.registry.GTRegistries;
 
 import net.minecraft.core.BlockPos;
@@ -57,6 +61,10 @@ public final class GTIntegration {
     private static final String KEY_FLUID_OUT_FACE = "fluidOutFace";
     private static final String KEY_FLUID_AUTO_OUT = "fluidAutoOut";
     private static final String KEY_FLUID_ALLOW_IN = "fluidAllowIn";
+    private static final String KEY_GHOST_CIRCUIT = "ghostCircuit";
+    private static final String KEY_RECIPE_TYPE = "recipeType";
+    private static final String KEY_VOIDING_MODE = "voidingMode";
+    private static final String KEY_BATCH_ENABLED = "batchEnabled";
     private static final String KEY_CONNECTIONS = "connections";
     private static final String KEY_BLOCKED = "blocked";
     private static final String KEY_COVERS = "covers";
@@ -66,6 +74,7 @@ public final class GTIntegration {
     private static final String KEY_COVER_DATA = "data";
 
     private static final Direction[] DIRECTIONS = Direction.values();
+    private static final VoidingMode[] VOIDING_MODES = VoidingMode.values();
 
     private GTIntegration() {}
 
@@ -184,6 +193,33 @@ public final class GTIntegration {
             hasData = true;
         }
 
+        CircuitHandler[] circuits = machine.getTraits(CircuitHandler.class);
+        if (circuits.length > 0) {
+            int cfg = circuits[0].getConfiguration();
+            if (cfg > 0) {
+                tag.putByte(KEY_GHOST_CIRCUIT, (byte) cfg);
+                hasData = true;
+            }
+        }
+        if (machine instanceof IRecipeLogicMachine rlm && rlm.getRecipeTypes().length > 1) {
+            int activeType = rlm.getActiveRecipeType();
+            if (activeType > 0) {
+                tag.putInt(KEY_RECIPE_TYPE, activeType);
+                hasData = true;
+            }
+        }
+        if (machine instanceof WorkableMultiblockMachine multi) {
+            VoidingMode voiding = multi.getVoidingMode();
+            if (voiding != VoidingMode.VOID_NONE) {
+                tag.putByte(KEY_VOIDING_MODE, (byte) voiding.ordinal());
+                hasData = true;
+            }
+            if (multi.isBatchEnabled()) {
+                tag.putBoolean(KEY_BATCH_ENABLED, true);
+                hasData = true;
+            }
+        }
+
         ListTag covers = captureCovers(machine.getCoverContainer());
         if (!covers.isEmpty()) {
             tag.put(KEY_COVERS, covers);
@@ -295,6 +331,29 @@ public final class GTIntegration {
             }
             if (tag.contains(KEY_FLUID_AUTO_OUT)) autoFluid.setAutoOutputFluids(tag.getBoolean(KEY_FLUID_AUTO_OUT));
             if (tag.contains(KEY_FLUID_ALLOW_IN)) autoFluid.setAllowInputFromOutputSideFluids(tag.getBoolean(KEY_FLUID_ALLOW_IN));
+        }
+        if (tag.contains(KEY_GHOST_CIRCUIT)) {
+            CircuitHandler[] circuits = machine.getTraits(CircuitHandler.class);
+            if (circuits.length > 0) {
+                circuits[0].setConfiguration(tag.getByte(KEY_GHOST_CIRCUIT));
+            }
+        }
+        if (tag.contains(KEY_RECIPE_TYPE) && machine instanceof IRecipeLogicMachine rlm) {
+            int idx = tag.getInt(KEY_RECIPE_TYPE);
+            if (idx >= 0 && idx < rlm.getRecipeTypes().length) {
+                rlm.setActiveRecipeType(idx);
+            }
+        }
+        if (machine instanceof WorkableMultiblockMachine multi) {
+            if (tag.contains(KEY_VOIDING_MODE)) {
+                int ord = tag.getByte(KEY_VOIDING_MODE);
+                if (ord >= 0 && ord < VOIDING_MODES.length) {
+                    multi.setVoidingMode(VOIDING_MODES[ord]);
+                }
+            }
+            if (tag.getBoolean(KEY_BATCH_ENABLED)) {
+                multi.setBatchEnabled(true);
+            }
         }
         if (tag.contains(KEY_COVERS, Tag.TAG_LIST)) {
             applyCovers(machine.getCoverContainer(), tag.getList(KEY_COVERS, Tag.TAG_COMPOUND), player, creativeOwner, boundPos, boundDir);

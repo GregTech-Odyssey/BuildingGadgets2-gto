@@ -1,6 +1,7 @@
 package com.direwolf20.buildinggadgets2.common.items;
 
 import com.direwolf20.buildinggadgets2.api.gadgets.GadgetTarget;
+import com.direwolf20.buildinggadgets2.api.gadgets.GadgetTier;
 import com.direwolf20.buildinggadgets2.common.events.ServerBuildList;
 import com.direwolf20.buildinggadgets2.common.events.ServerTickHandler;
 import com.direwolf20.buildinggadgets2.common.worlddata.BG2Data;
@@ -60,6 +61,11 @@ public class GadgetCutPaste extends BaseGadget {
     @Override
     protected long getDefaultEnergyMax() {
         return 64_000_000L;
+    }
+
+    @Override
+    public GadgetTier getDefaultGadgetTier() {
+        return GadgetTier.MK2;
     }
 
     @Override

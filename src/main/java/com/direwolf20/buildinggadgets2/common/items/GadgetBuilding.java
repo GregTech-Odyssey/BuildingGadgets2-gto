@@ -3,6 +3,7 @@ package com.direwolf20.buildinggadgets2.common.items;
 import com.direwolf20.buildinggadgets2.api.gadgets.GadgetTarget;
 import com.direwolf20.buildinggadgets2.common.blocks.RenderBlock;
 import com.direwolf20.buildinggadgets2.common.events.ServerTickHandler;
+import com.direwolf20.buildinggadgets2.integration.AE2PartIntegration;
 import com.direwolf20.buildinggadgets2.integration.GTIntegration;
 import com.direwolf20.buildinggadgets2.setup.Config;
 import com.direwolf20.buildinggadgets2.util.BuildingUtils;
@@ -19,6 +20,7 @@ import com.gregtechceu.gtceu.api.block.PipeBlock;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.Direction;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionResultHolder;
@@ -107,6 +109,16 @@ public class GadgetBuilding extends BaseGadget {
                 cableTags.add(new TagPos(GTIntegration.createCableConnectTag(mask), buildList.get(i).pos));
             }
             ServerTickHandler.addTEData(buildUUID, cableTags, true);
+        } else if (AE2PartIntegration.isCableBus(setState) && !buildList.isEmpty()) {
+            String cableStr = gadget.getOrCreateTag().getString(AE2PartIntegration.NBT_PICKED_CABLE);
+            ResourceLocation cableId = ResourceLocation.tryParse(cableStr);
+            if (cableId != null) {
+                ArrayList<TagPos> cableTags = new ArrayList<>(buildList.size());
+                for (StatePos sp : buildList) {
+                    cableTags.add(new TagPos(AE2PartIntegration.createCableTag(cableId), sp.pos));
+                }
+                ServerTickHandler.addTEData(buildUUID, cableTags, true);
+            }
         }
         GadgetUtils.addToUndoList(context.level(), gadget, new ArrayList<>(), buildUUID);
         GadgetNBT.clearAnchorPos(gadget);
@@ -123,8 +135,16 @@ public class GadgetBuilding extends BaseGadget {
             context.player().displayClientMessage(Component.translatable("buildinggadgets2.messages.invalidblock"), true);
             return super.onShiftAction(context);
         }
-        if (GadgetUtils.setBlockState(context.stack(), blockState))
+        if (GadgetUtils.setBlockState(context.stack(), blockState)) {
+            ResourceLocation ae2Cable = AE2PartIntegration.isCableBus(blockState)
+                    ? AE2PartIntegration.getCenterCableId(context.level().getBlockEntity(context.pos())) : null;
+            if (ae2Cable != null) {
+                context.stack().getOrCreateTag().putString(AE2PartIntegration.NBT_PICKED_CABLE, ae2Cable.toString());
+            } else {
+                context.stack().getOrCreateTag().remove(AE2PartIntegration.NBT_PICKED_CABLE);
+            }
             return InteractionResultHolder.success(context.stack());
+        }
 
         return super.onShiftAction(context);
     }

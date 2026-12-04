@@ -1,5 +1,6 @@
 package com.direwolf20.buildinggadgets2.util.datatypes;
 
+import com.direwolf20.buildinggadgets2.integration.AE2PartIntegration;
 import com.direwolf20.buildinggadgets2.integration.GTIntegration;
 import com.direwolf20.buildinggadgets2.util.GadgetUtils;
 import com.direwolf20.buildinggadgets2.util.ItemStackKey;
@@ -99,6 +100,8 @@ public class StatePos {
                 if (tag != null) {
                     if (GTIntegration.isCopyConfigTag(tag)) {
                         tag = GTIntegration.rotateCopyConfigClockwise90(tag);
+                    } else if (AE2PartIntegration.isPartConfigTag(tag)) {
+                        tag = AE2PartIntegration.rotatePartsClockwise90(tag);
                     }
                     rotatedTags.add(new TagPos(tag, newPos));
                 }

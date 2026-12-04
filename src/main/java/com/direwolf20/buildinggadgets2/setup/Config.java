@@ -40,6 +40,8 @@ public class Config {
     public static ForgeConfigSpec.IntValue DESTRUCTIONGADGET_TIER;
 
     public static ForgeConfigSpec.IntValue RAYTRACE_RANGE;
+    public static ForgeConfigSpec.BooleanValue DYNAMIC_ENERGY_COST;
+    public static ForgeConfigSpec.DoubleValue DISTANCE_COST_FACTOR;
 
     public static void register() {
         COMMON_BUILDER.comment("General settings").push(CATEGORY_GENERAL);
@@ -59,8 +61,12 @@ public class Config {
     }
 
     private static void generalConfig() {
-        RAYTRACE_RANGE = COMMON_BUILDER.comment("Maximum distance you can build at")
-                .defineInRange("rayTraceRange", 64, 1, 128);
+        RAYTRACE_RANGE = COMMON_BUILDER.comment("Maximum distance you can build at (further capped by gadget MK tier)")
+                .defineInRange("rayTraceRange", 128, 1, 256);
+        DYNAMIC_ENERGY_COST = COMMON_BUILDER.comment("Scale EU cost by block hardness, block-entity multiplier, and distance squared (GTNH Matter Manipulator formula)")
+                .define("dynamicEnergyCost", true);
+        DISTANCE_COST_FACTOR = COMMON_BUILDER.comment("Additional EU per block of squared distance when dynamicEnergyCost is enabled")
+                .defineInRange("distanceCostFactor", 0.25D, 0.0D, 100.0D);
     }
 
     private static void powerConfig() {

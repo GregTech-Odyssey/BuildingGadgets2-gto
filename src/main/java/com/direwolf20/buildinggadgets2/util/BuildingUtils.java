@@ -1,12 +1,15 @@
 package com.direwolf20.buildinggadgets2.util;
 
+import com.direwolf20.buildinggadgets2.api.gadgets.GadgetTier;
 import com.direwolf20.buildinggadgets2.common.events.ServerBuildList;
 import com.direwolf20.buildinggadgets2.common.events.ServerTickHandler;
 import com.direwolf20.buildinggadgets2.common.items.BaseGadget;
 import com.direwolf20.buildinggadgets2.common.items.GadgetBuilding;
 import com.direwolf20.buildinggadgets2.common.worlddata.BG2Data;
 import com.direwolf20.buildinggadgets2.integration.AE2Methods;
+import com.direwolf20.buildinggadgets2.integration.AE2PartIntegration;
 import com.direwolf20.buildinggadgets2.integration.CuriosIntegration;
+import com.direwolf20.buildinggadgets2.setup.Config;
 import com.direwolf20.buildinggadgets2.util.datatypes.StatePos;
 import com.direwolf20.buildinggadgets2.util.datatypes.TagPos;
 import com.gregtechceu.gtceu.api.capability.GTCapabilityHelper;
@@ -462,6 +465,16 @@ public class BuildingUtils {
         return -1L;
     }
 
+    public static long calculateEnergyCost(ItemStack gadget, Level level, Player player, BlockPos worldPos, BlockState state) {
+        long baseCost = getEnergyCost(gadget);
+        if (baseCost <= 0L || !Config.DYNAMIC_ENERGY_COST.get()) return baseCost;
+        float destroySpeed = state.getDestroySpeed(level, worldPos);
+        double hardness = destroySpeed <= 0f ? 1.0 : Math.min(destroySpeed, 50.0);
+        long teMult = state.hasBlockEntity() ? 4L : 1L;
+        long distCost = (long) (player.blockPosition().distSqr(worldPos) * Config.DISTANCE_COST_FACTOR.get());
+        return Math.max(baseCost, (long) (baseCost * hardness) * teMult + distCost);
+    }
+
     public static boolean hasEnoughEnergy(ItemStack gadget) {
         long energyCost = getEnergyCost(gadget);
         return energyCost >= 0 && hasEnoughEnergy(gadget, energyCost);
@@ -492,7 +505,7 @@ public class BuildingUtils {
         DimBlockPos boundPos = GadgetNBT.getBoundPos(gadget);
         int dir = boundPos == null ? -1 : GadgetNBT.getToolValue(gadget, "binddirection");
         Direction direction = dir == -1 ? null : Direction.values()[dir];
-        AE2Methods.GridAccess gridAccess = player.isCreative() || boundPos == null || !needItems
+        AE2Methods.GridAccess gridAccess = player.isCreative() || boundPos == null || !needItems || !GadgetTier.get(gadget).canAccessME
                 ? null : AE2Methods.resolveGridAccess(boundPos, player);
         for (StatePos pos : blockPosList) {
             if (pos.state.isAir()) continue; //Since we store air now
@@ -504,8 +517,8 @@ public class BuildingUtils {
             if (gadget.getItem() instanceof GadgetBuilding && needItems && !pos.state.canSurvive(level, blockPos.offset(lookingAt)))
                 continue; //Don't do this validation for copy/paste
             if (pos.state.getFluidState().isEmpty()) { //Check for items
-                List<ItemStack> neededItems = GadgetUtils.getDropsForBlockState((ServerLevel) level, blockPos.offset(lookingAt), pos.state, player);
-                if (!player.isCreative() && needItems) { //Check if player has needed items before using energy -- a real check happens again in ServerTicks
+                if (!player.isCreative() && needItems && !AE2PartIntegration.isCableBus(pos.state)) { //AE2 cable bus parts are consumed inside AE2PartIntegration#applyParts
+                    List<ItemStack> neededItems = GadgetUtils.getDropsForBlockState((ServerLevel) level, blockPos.offset(lookingAt), pos.state, player);
                     if (!removeStacksFromInventory(player, neededItems, true, boundPos, direction, gridAccess))
                         continue; //Continue to the next position
                 }
@@ -520,12 +533,13 @@ public class BuildingUtils {
                     }
                 }
             }
-            if (!player.isCreative() && !hasEnoughEnergy(gadget)) {
+            long cost = calculateEnergyCost(gadget, level, player, blockPos.offset(lookingAt), pos.state);
+            if (!player.isCreative() && !hasEnoughEnergy(gadget, cost)) {
                 player.displayClientMessage(Component.translatable("buildinggadgets2.messages.outofpower"), true);
                 break; //Break out if we're out of power
             }
             if (!player.isCreative()) {
-                useEnergy(gadget);
+                useEnergy(gadget, cost);
             }
             ServerTickHandler.addToMap(buildUUID, new StatePos(fakeRenderingWorld.getBlockStateWithoutReal(pos.pos), pos.pos), level, GadgetNBT.getRenderTypeByte(gadget), player, needItems, false, gadget, ServerBuildList.BuildType.BUILD, true, lookingAt);
         }
@@ -538,7 +552,7 @@ public class BuildingUtils {
         DimBlockPos boundPos = GadgetNBT.getBoundPos(gadget);
         int dir = boundPos == null ? -1 : GadgetNBT.getToolValue(gadget, "binddirection");
         Direction direction = dir == -1 ? null : Direction.values()[dir];
-        AE2Methods.GridAccess gridAccess = player.isCreative() || boundPos == null || !needItems
+        AE2Methods.GridAccess gridAccess = player.isCreative() || boundPos == null || !needItems || !GadgetTier.get(gadget).canAccessME
                 ? null : AE2Methods.resolveGridAccess(boundPos, player);
         for (StatePos pos : blockPosList) {
             BlockPos blockPos = pos.pos;
@@ -551,8 +565,8 @@ public class BuildingUtils {
             if (gadget.getItem() instanceof GadgetBuilding && needItems && !pos.state.canSurvive(level, blockPos.offset(lookingAt)))
                 continue;  //Don't do this validation for copy/paste
             if (pos.state.getFluidState().isEmpty()) { //Check for items
-                List<ItemStack> neededItems = GadgetUtils.getDropsForBlockState((ServerLevel) level, blockPos.offset(lookingAt), pos.state, player);
-                if (!player.isCreative() && needItems && !pos.state.isAir()) { //Check if player has needed items before using energy -- a real check happens again in ServerTicks
+                if (!player.isCreative() && needItems && !pos.state.isAir() && !AE2PartIntegration.isCableBus(pos.state)) {
+                    List<ItemStack> neededItems = GadgetUtils.getDropsForBlockState((ServerLevel) level, blockPos.offset(lookingAt), pos.state, player);
                     if (!removeStacksFromInventory(player, neededItems, true, boundPos, direction, gridAccess))
                         continue; //Continue to the next position
                 }
@@ -567,12 +581,13 @@ public class BuildingUtils {
                     }
                 }
             }
-            if (!player.isCreative() && !hasEnoughEnergy(gadget)) {
+            long cost = calculateEnergyCost(gadget, level, player, blockPos.offset(lookingAt), pos.state);
+            if (!player.isCreative() && !hasEnoughEnergy(gadget, cost)) {
                 player.displayClientMessage(Component.translatable("buildinggadgets2.messages.outofpower"), true);
                 break; //Break out if we're out of power
             }
             if (!player.isCreative()) {
-                useEnergy(gadget);
+                useEnergy(gadget, cost);
             }
             ServerTickHandler.addToMap(buildUUID, new StatePos(fakeRenderingWorld.getBlockStateWithoutReal(pos.pos), pos.pos), level, GadgetNBT.getRenderTypeByte(gadget), player, needItems, returnItems, gadget, ServerBuildList.BuildType.EXCHANGE, true, lookingAt);
         }
@@ -600,14 +615,15 @@ public class BuildingUtils {
         UUID buildUUID = UUID.randomUUID();
         for (BlockPos pos : blockPosList) {
             if (!EventHelpers.canBreak(level, player, pos)) continue; //Chunk Protection like spawn and FTB Utils
-            if (!player.isCreative() && !hasEnoughEnergy(gadget)) {
+            BlockState oldState = level.getBlockState(pos);
+            if (oldState.isAir() || !GadgetUtils.isValidBlockState(oldState, level, pos)) continue;
+            long cost = calculateEnergyCost(gadget, level, player, pos, oldState);
+            if (!player.isCreative() && !hasEnoughEnergy(gadget, cost)) {
                 player.displayClientMessage(Component.translatable("buildinggadgets2.messages.outofpower"), true);
                 break; //Break out if we're out of power
             }
-            BlockState oldState = level.getBlockState(pos);
-            if (oldState.isAir() || !GadgetUtils.isValidBlockState(oldState, level, pos)) continue;
             if (!player.isCreative())
-                useEnergy(gadget);
+                useEnergy(gadget, cost);
             ServerTickHandler.addToMap(buildUUID, new StatePos(Blocks.AIR.defaultBlockState(), pos), level, GadgetNBT.getRenderTypeByte(gadget), player, false, giveItem, gadget, ServerBuildList.BuildType.DESTROY, dropContents, BlockPos.ZERO);
         }
         return buildUUID;

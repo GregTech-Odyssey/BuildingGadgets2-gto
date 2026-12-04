@@ -1,9 +1,11 @@
 package com.direwolf20.buildinggadgets2.common.events;
 
+import com.direwolf20.buildinggadgets2.api.gadgets.GadgetTier;
 import com.direwolf20.buildinggadgets2.common.blockentities.RenderBlockBE;
 import com.direwolf20.buildinggadgets2.common.blocks.RenderBlock;
 import com.direwolf20.buildinggadgets2.common.worlddata.BG2Data;
 import com.direwolf20.buildinggadgets2.integration.AE2Methods;
+import com.direwolf20.buildinggadgets2.integration.AE2PartIntegration;
 import com.direwolf20.buildinggadgets2.setup.Registration;
 import com.direwolf20.buildinggadgets2.util.DimBlockPos;
 import com.direwolf20.buildinggadgets2.util.GadgetNBT;
@@ -43,9 +45,7 @@ public class ServerTickHandler {
                 stopBuilding(uuid); //Clear the remaining list of things to build, removing it after this loop in removeEmptyLists
                 continue;
             }
-            int min = serverBuildList.originalSize < 60 ? 1 : 5;
-            int max = 50;
-            int amountPerTick = Math.min(Math.max((int) Math.floor(serverBuildList.originalSize / 300), min), max);
+            int amountPerTick = GadgetTier.get(serverBuildList.gadget).blocksPerTick;
             for (int i = 0; i < amountPerTick; i++) {
                 if (serverBuildList.buildType.equals(ServerBuildList.BuildType.BUILD))
                     build(serverBuildList, player);
@@ -126,7 +126,7 @@ public class ServerTickHandler {
         if (statePosList.isEmpty()) return;
         BG2Data bg2Data = BG2Data.get(Objects.requireNonNull(level.getServer()).overworld());
         StatePos statePos = statePosList.removeFirst();
-        AE2Methods.GridAccess gridAccess = player.isCreative() || !serverBuildList.needItems || serverBuildList.boundPos == null
+        AE2Methods.GridAccess gridAccess = player.isCreative() || !serverBuildList.needItems || serverBuildList.boundPos == null || !GadgetTier.get(serverBuildList.gadget).canAccessME
                 ? null : AE2Methods.resolveGridAccess(serverBuildList.boundPos, player);
         if (statePos.state.equals(Blocks.VOID_AIR.defaultBlockState()))
             return; //Void_AIR is used for blocks we want to skip
@@ -157,9 +157,10 @@ public class ServerTickHandler {
 
         if (!level.getBlockState(blockPos).canBeReplaced()) return; //Return without placing the block
 
-        List<ItemStack> neededItems = GadgetUtils.getDropsForBlockState((ServerLevel) level, blockPos, blockState, player);
+        boolean isCableBus = AE2PartIntegration.isCableBus(blockState);
+        List<ItemStack> neededItems = isCableBus ? Collections.emptyList() : GadgetUtils.getDropsForBlockState((ServerLevel) level, blockPos, blockState, player);
         if (blockState.getFluidState().isEmpty()) { //Check for items
-            if (!player.isCreative() && serverBuildList.needItems) {
+            if (!player.isCreative() && serverBuildList.needItems && !isCableBus) {
                 if (!removeStacksFromInventory(player, neededItems, true, serverBuildList.boundPos, serverBuildList.getDirection(), gridAccess))
                     return; //Return without placing the block
             }
@@ -183,7 +184,7 @@ public class ServerTickHandler {
             return;
         }
         if (blockState.getFluidState().isEmpty()) { //Check for items
-            if (!player.isCreative() && serverBuildList.needItems) {
+            if (!player.isCreative() && serverBuildList.needItems && !isCableBus) {
                 removeStacksFromInventory(player, neededItems, false, serverBuildList.boundPos, serverBuildList.getDirection(), gridAccess);
             }
         } else {
@@ -226,7 +227,7 @@ public class ServerTickHandler {
         var statePosList = serverBuildList.statePosList;
         if (statePosList.isEmpty()) return;
         StatePos statePos = statePosList.removeFirst();
-        AE2Methods.GridAccess gridAccess = player.isCreative() || !serverBuildList.needItems || serverBuildList.boundPos == null
+        AE2Methods.GridAccess gridAccess = player.isCreative() || !serverBuildList.needItems || serverBuildList.boundPos == null || !GadgetTier.get(serverBuildList.gadget).canAccessME
                 ? null : AE2Methods.resolveGridAccess(serverBuildList.boundPos, player);
         if (statePos.state.equals(Blocks.VOID_AIR.defaultBlockState()))
             return; //Void_AIR is used for blocks we wanna skip
@@ -264,9 +265,10 @@ public class ServerTickHandler {
             return;
         }
 
+        boolean isCableBus = AE2PartIntegration.isCableBus(blockState);
         List<ItemStack> neededItems = new ArrayList<>();
         if (blockState.getFluidState().isEmpty()) { //Check for Items
-            if (!player.isCreative() && serverBuildList.needItems) {
+            if (!player.isCreative() && serverBuildList.needItems && !isCableBus) {
                 if (!blockState.isAir()) {
                     neededItems.addAll(GadgetUtils.getDropsForBlockState((ServerLevel) level, blockPos, blockState, player));
                     if (!removeStacksFromInventory(player, neededItems, true, serverBuildList.boundPos, serverBuildList.getDirection(), gridAccess))
@@ -310,7 +312,7 @@ public class ServerTickHandler {
         }
 
         if (blockState.getFluidState().isEmpty()) { //Check for Items
-            if (!player.isCreative() && serverBuildList.needItems) {
+            if (!player.isCreative() && serverBuildList.needItems && !isCableBus) {
                 if (!blockState.isAir()) {
                     removeStacksFromInventory(player, neededItems, false, serverBuildList.boundPos, serverBuildList.getDirection(), gridAccess);
                 }

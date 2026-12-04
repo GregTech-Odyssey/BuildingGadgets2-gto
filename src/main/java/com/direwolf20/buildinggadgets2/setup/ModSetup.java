@@ -1,6 +1,7 @@
 package com.direwolf20.buildinggadgets2.setup;
 
 import com.direwolf20.buildinggadgets2.BuildingGadgets2;
+import com.direwolf20.buildinggadgets2.api.gadgets.GadgetTier;
 import com.direwolf20.buildinggadgets2.common.events.ServerTickHandler;
 import com.direwolf20.buildinggadgets2.common.items.BaseGadget;
 import com.direwolf20.buildinggadgets2.common.network.PacketHandler;
@@ -42,6 +43,10 @@ public class ModSetup {
                         if (electricItem != null) {
                             electricItem.charge(electricItem.getMaxCharge(), Integer.MAX_VALUE, true, false);
                             output.accept(charged);
+
+                            ItemStack mk3 = charged.copy();
+                            GadgetTier.set(mk3, GadgetTier.MK3);
+                            output.accept(mk3);
                         }
                     }
                 });

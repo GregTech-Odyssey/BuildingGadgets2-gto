@@ -3,6 +3,7 @@ package com.direwolf20.buildinggadgets2.common.items;
 import com.direwolf20.buildinggadgets2.api.gadgets.GadgetTarget;
 import com.direwolf20.buildinggadgets2.common.events.ServerTickHandler;
 import com.direwolf20.buildinggadgets2.common.worlddata.BG2Data;
+import com.direwolf20.buildinggadgets2.integration.AE2PartIntegration;
 import com.direwolf20.buildinggadgets2.integration.GTIntegration;
 import com.direwolf20.buildinggadgets2.setup.Config;
 import com.direwolf20.buildinggadgets2.util.BuildingUtils;
@@ -161,11 +162,18 @@ public class GadgetCopyPaste extends BaseGadget {
         if (!copyStart.equals(GadgetNBT.nullPos)) {
             Level level = context.level();
             for (StatePos sp : buildList) {
-                if (!GTIntegration.isGTBlock(sp.state)) continue;
-                BlockEntity be = level.getBlockEntity(copyStart.offset(sp.pos));
-                CompoundTag cfg = GTIntegration.captureCopyConfig(be);
-                if (cfg != null) {
-                    gtConfigs.add(new TagPos(cfg, sp.pos));
+                if (GTIntegration.isGTBlock(sp.state)) {
+                    BlockEntity be = level.getBlockEntity(copyStart.offset(sp.pos));
+                    CompoundTag cfg = GTIntegration.captureCopyConfig(be);
+                    if (cfg != null) {
+                        gtConfigs.add(new TagPos(cfg, sp.pos));
+                    }
+                } else if (AE2PartIntegration.isCableBus(sp.state)) {
+                    BlockEntity be = level.getBlockEntity(copyStart.offset(sp.pos));
+                    CompoundTag cfg = AE2PartIntegration.captureParts(be);
+                    if (cfg != null) {
+                        gtConfigs.add(new TagPos(cfg, sp.pos));
+                    }
                 }
             }
         }

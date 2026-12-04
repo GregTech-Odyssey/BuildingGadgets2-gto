@@ -55,6 +55,7 @@ public class BG2LanguageProvider extends LanguageProvider {
         add("buildinggadgets2.tooltips.range", "Range: %d");
         add("buildinggadgets2.tooltips.blockstate", "Block: %s");
         add("buildinggadgets2.tooltips.boundto", "Bound to: %s:%s");
+        add("buildinggadgets2.tooltips.tier", "Tier: %s | Range: %d | Speed: %d/s");
 
 
         //Modes
@@ -75,6 +76,7 @@ public class BG2LanguageProvider extends LanguageProvider {
         add("buildinggadgets2.gui.range", "Range");
         add("buildinggadgets2.screen.confirm", "Confirm");
         add("buildinggadgets2.screen.close", "Close");
+        add("buildinggadgets2.screen.autocraft", "ME Auto-Craft");
         add("buildinggadgets2.screen.cancel", "Cancel");
         add("buildinggadgets2.screen.revert", "Revert");
         add("buildinggadgets2.screen.clear", "Clear");
@@ -137,6 +139,11 @@ public class BG2LanguageProvider extends LanguageProvider {
         add("buildinggadgets2.messages.areatoolarge", "Area too large! Max size is: %d. Size was: %d");
         add("buildinggadgets2.messages.cutinprogress", "Cut in progress - Please Wait!");
         add("buildinggadgets2.messages.outofpower", "Gadget out of power!");
+        add("buildinggadgets2.messages.autocraft_tier_required", "MK3 tier required for ME auto-crafting.");
+        add("buildinggadgets2.messages.autocraft_no_me", "Bind to an active ME Wireless Access Point first.");
+        add("buildinggadgets2.messages.autocraft_nothing_missing", "All blueprint materials are already available.");
+        add("buildinggadgets2.messages.autocraft_none_craftable", "No missing materials are craftable in ME (%d uncraftable).");
+        add("buildinggadgets2.messages.autocraft_result", "ME Auto-Craft: %d ordered, %d failed, %d uncraftable.");
         add("buildinggadgets2.messages.notenoughenergy", "Not enough energy for cut, need: %d. Have: %d");
         add("buildinggadgets2.messages.undofailedunloaded", "Undo Failed: Chunks are not loaded (Too far away): %s");
         add("buildinggadgets2.messages.bindfailed", "Bind Failed: Invalid block");

@@ -1,5 +1,6 @@
 package com.direwolf20.buildinggadgets2.util;
 
+import com.direwolf20.buildinggadgets2.api.gadgets.GadgetTier;
 import com.direwolf20.buildinggadgets2.setup.Config;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -13,7 +14,9 @@ import net.minecraft.world.phys.HitResult;
  */
 public class VectorHelper {
     public static BlockHitResult getLookingAt(Player player, ItemStack tool) {
-        return getLookingAt(player, GadgetNBT.shouldRayTraceFluid(tool) ? ClipContext.Fluid.ANY : ClipContext.Fluid.NONE);
+        double maxRange = Math.min(Config.RAYTRACE_RANGE.get(), GadgetTier.get(tool).maxRange);
+        ClipContext.Fluid fluid = GadgetNBT.shouldRayTraceFluid(tool) ? ClipContext.Fluid.ANY : ClipContext.Fluid.NONE;
+        return (BlockHitResult) player.pick(maxRange, 0f, fluid != ClipContext.Fluid.NONE);
     }
 
     public static BlockHitResult getLookingAt(Player player, boolean shouldRayTrace) {

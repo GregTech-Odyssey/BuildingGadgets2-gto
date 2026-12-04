@@ -1,7 +1,10 @@
 package com.direwolf20.buildinggadgets2.client.screen;
 
 import com.direwolf20.buildinggadgets2.BuildingGadgets2;
+import com.direwolf20.buildinggadgets2.api.gadgets.GadgetTier;
 import com.direwolf20.buildinggadgets2.client.screen.widgets.ScrollingMaterialList;
+import com.direwolf20.buildinggadgets2.common.network.PacketHandler;
+import com.direwolf20.buildinggadgets2.common.network.packets.PacketOrderMissingMaterials;
 import com.google.common.collect.Lists;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
@@ -92,7 +95,12 @@ public class MaterialListGUI extends Screen {
 
         // Buttons will be placed left to right in this order
         this.addRenderableWidget(buttonSortingModes);
-        //this.addRenderableWidget(buttonCopyList);
+        if (GadgetTier.get(gadget).canAutoCraft || (getMinecraft().player != null && getMinecraft().player.isCreative())) {
+            Button buttonAutoCraft = Button.builder(Component.translatable("buildinggadgets2.screen.autocraft"), b -> {
+                PacketHandler.sendToServer(new PacketOrderMissingMaterials());
+            }).pos(0, buttonY).size(0, BUTTON_HEIGHT).build();
+            this.addRenderableWidget(buttonAutoCraft);
+        }
         this.addRenderableWidget(buttonClose);
 
         this.calculateButtonsWidthAndX();

@@ -2,6 +2,7 @@ package com.direwolf20.buildinggadgets2.common.blockentities;
 
 import com.direwolf20.buildinggadgets2.client.particles.fluidparticle.FluidFlowParticleData;
 import com.direwolf20.buildinggadgets2.client.particles.itemparticle.ItemFlowParticleData;
+import com.direwolf20.buildinggadgets2.integration.AE2PartIntegration;
 import com.direwolf20.buildinggadgets2.integration.GTIntegration;
 import com.direwolf20.buildinggadgets2.setup.Registration;
 import com.direwolf20.buildinggadgets2.util.DimBlockPos;
@@ -194,6 +195,9 @@ public class RenderBlockBE extends BlockEntity {
                 if (GTIntegration.isCopyConfigTag(blockEntityData)) {
                     ServerPlayer player = ownerUUID != null ? serverLevel.getServer().getPlayerList().getPlayer(ownerUUID) : null;
                     GTIntegration.applyCopyConfig(serverLevel, newBE, blockEntityData, player, creativeOwner, boundPos, boundDir);
+                } else if (AE2PartIntegration.isPartConfigTag(blockEntityData)) {
+                    ServerPlayer player = ownerUUID != null ? serverLevel.getServer().getPlayerList().getPlayer(ownerUUID) : null;
+                    AE2PartIntegration.applyParts(serverLevel, newBE, blockEntityData, player, creativeOwner, boundPos, boundDir);
                 } else {
                     try {
                         newBE.load(blockEntityData);

@@ -1,12 +1,27 @@
 package com.direwolf20.buildinggadgets2.integration;
 
+import com.direwolf20.buildinggadgets2.api.gadgets.GadgetTier;
 import com.direwolf20.buildinggadgets2.common.items.BaseGadget;
 import com.direwolf20.buildinggadgets2.setup.Registration;
+import com.direwolf20.buildinggadgets2.util.BuildingUtils;
 import com.direwolf20.buildinggadgets2.util.DimBlockPos;
 import com.direwolf20.buildinggadgets2.util.GadgetNBT;
+import com.direwolf20.buildinggadgets2.util.GadgetUtils;
+import com.direwolf20.buildinggadgets2.util.datatypes.StatePos;
+import com.direwolf20.buildinggadgets2.util.datatypes.TagPos;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -18,18 +33,25 @@ import appeng.api.features.IGridLinkableHandler;
 import appeng.api.implementations.blockentities.IWirelessAccessPoint;
 import appeng.api.networking.IGrid;
 import appeng.api.networking.IGridNode;
+import appeng.api.networking.crafting.CalculationStrategy;
+import appeng.api.networking.crafting.ICraftingPlan;
+import appeng.api.networking.crafting.ICraftingService;
 import appeng.api.networking.security.IActionSource;
 import appeng.api.stacks.AEFluidKey;
 import appeng.api.stacks.AEItemKey;
 import appeng.api.storage.MEStorage;
 import appeng.blockentity.networking.WirelessAccessPointBlockEntity;
+import com.suried.gtoutils.schedule.Schedulers;
+import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
 import org.jetbrains.annotations.Nullable;
 
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
+import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import java.util.concurrent.Future;
 
 public class AE2Methods {
 
@@ -57,7 +79,7 @@ public class AE2Methods {
         SIGNAL_IS_NODE_BLOCKED = nodeBlocked;
     }
 
-    public record GridAccess(MEStorage storage, IActionSource source) {}
+    public record GridAccess(IGrid grid, MEStorage storage, IActionSource source) {}
 
     public static void registerItems() {
         GridLinkables.register(Registration.Building_Gadget.get(), LINKABLE_HANDLER);
@@ -100,7 +122,7 @@ public class AE2Methods {
         IWirelessAccessPoint activeWap = isWithinWapRange(player, accessPoint, grid) ? accessPoint : findActiveWap(player, grid);
         if (activeWap == null) return null;
 
-        return new GridAccess(grid.getStorageService().getInventory(), IActionSource.ofPlayer(player, activeWap));
+        return new GridAccess(grid, grid.getStorageService().getInventory(), IActionSource.ofPlayer(player, activeWap));
     }
 
     @Nullable
@@ -209,5 +231,128 @@ public class AE2Methods {
             access.storage.insert(fluidKey, returnedFluid.getAmount(), Actionable.MODULATE, access.source);
             returnedFluid.shrink(returnedFluid.getAmount());
         }
+    }
+
+    /// MK3 AE2 Auto-Craft for missing blueprint materials
+
+    private record PendingCraft(AEItemKey key, Future<ICraftingPlan> future) {}
+
+    public static void orderMissingMaterials(ServerPlayer player, ItemStack gadget, List<StatePos> buildList, @Nullable List<TagPos> teMap) {
+        GadgetTier tier = GadgetTier.get(gadget);
+        if (!tier.canAutoCraft && !player.isCreative()) {
+            player.displayClientMessage(Component.translatable("buildinggadgets2.messages.autocraft_tier_required"), true);
+            return;
+        }
+        DimBlockPos boundPos = GadgetNBT.getBoundPos(gadget);
+        if (boundPos == null) {
+            player.displayClientMessage(Component.translatable("buildinggadgets2.messages.autocraft_no_me"), true);
+            return;
+        }
+        GridAccess access = resolveGrid(boundPos, player);
+        if (access == null) {
+            player.displayClientMessage(Component.translatable("buildinggadgets2.messages.autocraft_no_me"), true);
+            return;
+        }
+
+        ServerLevel serverLevel = player.serverLevel();
+        var required = new Object2LongOpenHashMap<AEItemKey>();
+
+        for (StatePos sp : buildList) {
+            if (sp.state.isAir() || !sp.state.getFluidState().isEmpty() || AE2PartIntegration.isCableBus(sp.state)) continue;
+            List<ItemStack> drops = GadgetUtils.getDropsForBlockState(serverLevel, BlockPos.ZERO, sp.state, player);
+            for (ItemStack stack : drops) {
+                AEItemKey key = AEItemKey.of(stack);
+                if (key != null) required.addTo(key, stack.getCount());
+            }
+        }
+        if (teMap != null) {
+            for (TagPos tp : teMap) {
+                CompoundTag tag = tp.tag;
+                if (AE2PartIntegration.isPartConfigTag(tag) && tag.contains("parts", Tag.TAG_LIST)) {
+                    ListTag parts = tag.getList("parts", Tag.TAG_COMPOUND);
+                    for (int i = 0; i < parts.size(); i++) {
+                        ResourceLocation id = ResourceLocation.tryParse(parts.getCompound(i).getString("item"));
+                        if (id == null) continue;
+                        Item item = BuiltInRegistries.ITEM.get(id);
+                        AEItemKey key = AEItemKey.of(item);
+                        if (key != null) required.addTo(key, 1L);
+                    }
+                } else if (GTIntegration.isCopyConfigTag(tag) && tag.contains("covers", Tag.TAG_LIST)) {
+                    ListTag covers = tag.getList("covers", Tag.TAG_COMPOUND);
+                    for (int i = 0; i < covers.size(); i++) {
+                        ItemStack coverStack = ItemStack.of(covers.getCompound(i).getCompound("item"));
+                        AEItemKey key = AEItemKey.of(coverStack);
+                        if (key != null) required.addTo(key, 1L);
+                    }
+                }
+            }
+        }
+
+        ICraftingService craftingService = access.grid.getCraftingService();
+        List<PendingCraft> pending = new ArrayList<>();
+        int uncraftable = 0;
+        var it = required.object2LongEntrySet().fastIterator();
+        while (it.hasNext()) {
+            var entry = it.next();
+            AEItemKey key = entry.getKey();
+            long needed = entry.getLongValue();
+            long inInv = BuildingUtils.countItemStacks(player, key.toStack());
+            long inME = access.storage.extract(key, needed, Actionable.SIMULATE, access.source);
+            long missing = needed - inInv - inME;
+            if (missing <= 0L) continue;
+            if (!craftingService.isCraftable(key)) {
+                uncraftable++;
+                continue;
+            }
+            Future<ICraftingPlan> future = craftingService.beginCraftingCalculation(
+                    serverLevel, () -> access.source, key, missing, CalculationStrategy.CRAFT_LESS);
+            pending.add(new PendingCraft(key, future));
+        }
+
+        if (pending.isEmpty()) {
+            if (uncraftable > 0) {
+                player.displayClientMessage(Component.translatable("buildinggadgets2.messages.autocraft_none_craftable", uncraftable), true);
+            } else {
+                player.displayClientMessage(Component.translatable("buildinggadgets2.messages.autocraft_nothing_missing"), true);
+            }
+            return;
+        }
+
+        final int totalUncraftable = uncraftable;
+        pollCraftingPlans(serverLevel, player, access, craftingService, pending, totalUncraftable, 0, 0, 0);
+    }
+
+    private static void pollCraftingPlans(ServerLevel level, ServerPlayer player, GridAccess access,
+                                          ICraftingService craftingService, List<PendingCraft> pending,
+                                          int uncraftable, int ordered, int failed, int ticks) {
+        Iterator<PendingCraft> iter = pending.iterator();
+        while (iter.hasNext()) {
+            PendingCraft job = iter.next();
+            if (!job.future.isDone()) continue;
+            iter.remove();
+            try {
+                ICraftingPlan plan = job.future.get();
+                if (plan != null && !plan.simulation() && craftingService.submitJob(plan, null, null, false, access.source).successful()) {
+                    ordered++;
+                } else {
+                    failed++;
+                }
+            } catch (Exception ignored) {
+                // Calculation cancelled or failed asynchronously; count as failed order.
+                failed++;
+            }
+        }
+        if (pending.isEmpty() || ticks >= 40) {
+            failed += pending.size();
+            for (PendingCraft leftover : pending) {
+                leftover.future.cancel(true);
+            }
+            player.displayClientMessage(Component.translatable("buildinggadgets2.messages.autocraft_result", ordered, failed, uncraftable), true);
+            return;
+        }
+        final int nextOrdered = ordered;
+        final int nextFailed = failed;
+        final int nextTicks = ticks + 1;
+        Schedulers.of(level).schedule(1, () -> pollCraftingPlans(level, player, access, craftingService, pending, uncraftable, nextOrdered, nextFailed, nextTicks));
     }
 }
