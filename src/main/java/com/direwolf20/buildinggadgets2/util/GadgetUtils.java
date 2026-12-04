@@ -3,6 +3,7 @@ package com.direwolf20.buildinggadgets2.util;
 import com.direwolf20.buildinggadgets2.common.blocks.RenderBlock;
 import com.direwolf20.buildinggadgets2.common.worlddata.BG2Data;
 import com.direwolf20.buildinggadgets2.datagen.BG2BlockTags;
+import com.direwolf20.buildinggadgets2.integration.GTIntegration;
 import com.direwolf20.buildinggadgets2.setup.Registration;
 import com.direwolf20.buildinggadgets2.util.datatypes.StatePos;
 import com.google.common.collect.ImmutableList;
@@ -70,6 +71,12 @@ public class GadgetUtils {
     }
 
     public static List<ItemStack> getDropsForBlockState(ServerLevel level, BlockPos blockPos, BlockState blockState, Player player) {
+        if (GTIntegration.isGTBlock(blockState)) {
+            ItemStack gtItem = player != null ? getItemForBlock(blockState, level, blockPos, player) : getSimpleItemForBlock(blockState);
+            List<ItemStack> gtDrops = new ArrayList<>(1);
+            if (!gtItem.isEmpty()) gtDrops.add(gtItem);
+            return gtDrops;
+        }
         ItemStack tempStack = new ItemStack(Registration.Exchanging_Gadget.get());
         tempStack.enchant(Enchantments.SILK_TOUCH, 1);
         List<ItemStack> drops = new ArrayList<>();

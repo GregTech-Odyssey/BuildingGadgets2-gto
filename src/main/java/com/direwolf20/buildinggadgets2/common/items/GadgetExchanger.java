@@ -13,6 +13,8 @@ import com.direwolf20.buildinggadgets2.util.Styles;
 import com.direwolf20.buildinggadgets2.util.context.ItemActionContext;
 import com.direwolf20.buildinggadgets2.util.datatypes.StatePos;
 import com.direwolf20.buildinggadgets2.util.modes.BaseMode;
+import com.gregtechceu.gtceu.api.GTValues;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -40,13 +42,28 @@ public class GadgetExchanger extends BaseGadget {
     }
 
     @Override
-    public int getEnergyMax() {
+    public long getEnergyMax() {
         return Config.EXCHANGINGGADGET_MAXPOWER.get();
     }
 
     @Override
-    public int getEnergyCost() {
+    public long getEnergyCost() {
         return Config.EXCHANGINGGADGET_COST.get();
+    }
+
+    @Override
+    public int getEnergyTier() {
+        return Config.EXCHANGINGGADGET_TIER.get();
+    }
+
+    @Override
+    protected long getDefaultEnergyMax() {
+        return 4_000_000L;
+    }
+
+    @Override
+    protected int getDefaultEnergyTier() {
+        return GTValues.HV;
     }
 
     @OnlyIn(Dist.CLIENT)

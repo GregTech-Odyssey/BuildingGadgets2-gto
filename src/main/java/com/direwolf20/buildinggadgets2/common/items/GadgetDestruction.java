@@ -12,6 +12,8 @@ import com.direwolf20.buildinggadgets2.util.GadgetUtils;
 import com.direwolf20.buildinggadgets2.util.VectorHelper;
 import com.direwolf20.buildinggadgets2.util.context.ItemActionContext;
 import com.direwolf20.buildinggadgets2.util.datatypes.StatePos;
+import com.gregtechceu.gtceu.api.GTValues;
+
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
@@ -38,13 +40,28 @@ public class GadgetDestruction extends BaseGadget {
     }
 
     @Override
-    public int getEnergyMax() {
+    public long getEnergyMax() {
         return Config.DESTRUCTIONGADGET_MAXPOWER.get();
     }
 
     @Override
-    public int getEnergyCost() {
+    public long getEnergyCost() {
         return Config.DESTRUCTIONGADGET_COST.get();
+    }
+
+    @Override
+    public int getEnergyTier() {
+        return Config.DESTRUCTIONGADGET_TIER.get();
+    }
+
+    @Override
+    protected long getDefaultEnergyMax() {
+        return 16_000_000L;
+    }
+
+    @Override
+    protected int getDefaultEnergyTier() {
+        return GTValues.EV;
     }
 
     @OnlyIn(Dist.CLIENT)

@@ -5,10 +5,11 @@ import com.direwolf20.buildinggadgets2.common.events.ServerTickHandler;
 import com.direwolf20.buildinggadgets2.common.items.BaseGadget;
 import com.direwolf20.buildinggadgets2.common.items.GadgetBuilding;
 import com.direwolf20.buildinggadgets2.common.worlddata.BG2Data;
-import com.direwolf20.buildinggadgets2.integration.AE2Integration;
 import com.direwolf20.buildinggadgets2.integration.CuriosIntegration;
 import com.direwolf20.buildinggadgets2.util.datatypes.StatePos;
 import com.direwolf20.buildinggadgets2.util.datatypes.TagPos;
+import com.gregtechceu.gtceu.api.capability.GTCapabilityHelper;
+import com.gregtechceu.gtceu.api.capability.item.IElectricItem;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -168,10 +169,8 @@ public class BuildingUtils {
         if (fluidStack.isEmpty()) return false;
         //Check Bound Inventory First
         if (boundInventory != null) {
-            if (AE2Integration.isLoaded()) { //Check if we are bound to an AE Device
-                checkAE2ForFluids(boundInventory, player, fluidStack, simulate);
-                if (fluidStack.isEmpty()) return true;
-            }
+            checkAE2ForFluids(boundInventory, player, fluidStack, simulate);
+            if (fluidStack.isEmpty()) return true;
             IItemHandler boundHandler = getHandlerFromBound(player, boundInventory, direction);
             if (boundHandler != null) {
                 checkItemHandlerForFluids(boundHandler, fluidStack, simulate);
@@ -245,10 +244,8 @@ public class BuildingUtils {
         ArrayList<ItemStack> testArray = new ArrayList<>(itemStacks);
         //Check Bound Inventory First
         if (boundInventory != null) {
-            if (AE2Integration.isLoaded()) { //Check if we are bound to an AE Device
-                checkAE2ForItems(boundInventory, player, testArray, simulate);
-                if (testArray.isEmpty()) return true;
-            }
+            checkAE2ForItems(boundInventory, player, testArray, simulate);
+            if (testArray.isEmpty()) return true;
             IItemHandler boundHandler = getHandlerFromBound(player, boundInventory, direction);
             if (boundHandler != null) {
                 checkHandlerForItems(boundHandler, testArray, simulate);
@@ -328,10 +325,8 @@ public class BuildingUtils {
     public static void giveFluidToPlayer(Player player, FluidStack returnedFluid, DimBlockPos boundInventory, Direction direction) {
         //Check Bound Inventory First
         if (boundInventory != null) {
-            if (AE2Integration.isLoaded()) { //Check if we are bound to an AE Device
-                insertFluidIntoAE2(player, boundInventory, returnedFluid);
-                if (returnedFluid.isEmpty()) return;
-            }
+            insertFluidIntoAE2(player, boundInventory, returnedFluid);
+            if (returnedFluid.isEmpty()) return;
             IItemHandler boundHandler = getHandlerFromBound(player, boundInventory, direction);
             if (boundHandler != null) {
                 insertFluidIntoItemHandler(boundHandler, returnedFluid, false);
@@ -378,10 +373,8 @@ public class BuildingUtils {
         //Check Bound Inventory First
         ItemStack tempReturnedItem = returnedItem.copy();
         if (boundInventory != null) {
-            if (AE2Integration.isLoaded()) { //Check if we are bound to an AE Device
-                insertIntoAE2(player, boundInventory, tempReturnedItem);
-                if (tempReturnedItem.isEmpty()) return;
-            }
+            insertIntoAE2(player, boundInventory, tempReturnedItem);
+            if (tempReturnedItem.isEmpty()) return;
             IItemHandler boundHandler = getHandlerFromBound(player, boundInventory, direction);
             if (boundHandler != null) {
                 tempReturnedItem = ItemHandlerHelper.insertItemStacked(boundHandler, returnedItem, false);
@@ -438,37 +431,39 @@ public class BuildingUtils {
         }
     }
 
-    public static int getEnergyStored(ItemStack gadget) {
-        if (gadget.getItem() instanceof BaseGadget baseGadget) {
-            IEnergyStorage energy = gadget.getCapability(ForgeCapabilities.ENERGY, null).orElse(null);
-            return energy.getEnergyStored();
-        }
-        return 0;
+    public static long getEnergyStored(ItemStack gadget) {
+        IElectricItem electricItem = GTCapabilityHelper.getElectricItem(gadget);
+        return electricItem != null ? electricItem.getCharge() : 0L;
     }
 
-    public static int getEnergyCost(ItemStack gadget) {
+    public static long getEnergyCost(ItemStack gadget) {
         if (gadget.getItem() instanceof BaseGadget baseGadget) {
             return baseGadget.getEnergyCost();
         }
-        return -1;
+        return -1L;
     }
 
     public static boolean hasEnoughEnergy(ItemStack gadget) {
-        int energyStored = getEnergyStored(gadget);
-        int energyCost = getEnergyCost(gadget);
-        return energyCost <= energyStored;
+        long energyCost = getEnergyCost(gadget);
+        return energyCost >= 0 && hasEnoughEnergy(gadget, energyCost);
     }
 
-    public static boolean hasEnoughEnergy(ItemStack gadget, int cost) {
-        int energyStored = getEnergyStored(gadget);
-        return cost <= energyStored;
+    public static boolean hasEnoughEnergy(ItemStack gadget, long cost) {
+        IElectricItem electricItem = GTCapabilityHelper.getElectricItem(gadget);
+        return electricItem != null && electricItem.canUse(cost);
     }
 
     public static void useEnergy(ItemStack gadget) {
-        if (gadget.getItem() instanceof BaseGadget baseGadget) {
-            IEnergyStorage energy = gadget.getCapability(ForgeCapabilities.ENERGY, null).orElse(null);
-            int cost = baseGadget.getEnergyCost();
-            energy.extractEnergy(cost, false);
+        long cost = getEnergyCost(gadget);
+        if (cost > 0) {
+            useEnergy(gadget, cost);
+        }
+    }
+
+    public static void useEnergy(ItemStack gadget, long cost) {
+        IElectricItem electricItem = GTCapabilityHelper.getElectricItem(gadget);
+        if (electricItem != null) {
+            electricItem.discharge(cost, Integer.MAX_VALUE, true, false, false);
         }
     }
 

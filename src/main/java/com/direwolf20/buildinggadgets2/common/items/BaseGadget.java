@@ -2,21 +2,26 @@ package com.direwolf20.buildinggadgets2.common.items;
 
 import com.direwolf20.buildinggadgets2.api.gadgets.GadgetModes;
 import com.direwolf20.buildinggadgets2.api.gadgets.GadgetTarget;
-import com.direwolf20.buildinggadgets2.common.capabilities.CapabilityEnergyProvider;
 import com.direwolf20.buildinggadgets2.common.events.ServerTickHandler;
 import com.direwolf20.buildinggadgets2.common.worlddata.BG2Data;
+import com.direwolf20.buildinggadgets2.setup.Config;
 import com.direwolf20.buildinggadgets2.util.*;
 import com.direwolf20.buildinggadgets2.util.context.ItemActionContext;
 import com.direwolf20.buildinggadgets2.util.datatypes.StatePos;
 import com.direwolf20.buildinggadgets2.util.modes.BaseMode;
 import com.google.common.collect.ImmutableSortedSet;
+import com.gregtechceu.gtceu.api.capability.GTCapabilityHelper;
+import com.gregtechceu.gtceu.api.capability.item.IElectricItem;
+import com.gregtechceu.gtceu.api.item.IComponentItem;
+import com.gregtechceu.gtceu.api.item.component.ElectricStats;
+import com.gregtechceu.gtceu.api.item.component.IItemComponent;
+
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
@@ -33,56 +38,76 @@ import net.minecraftforge.api.distmarker.OnlyIn;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.common.capabilities.ICapabilityProvider;
 import net.minecraftforge.common.util.LazyOptional;
-import net.minecraftforge.energy.IEnergyStorage;
 import net.minecraftforge.items.IItemHandler;
+
+import appeng.api.implementations.blockentities.IWirelessAccessPoint;
 
 import javax.annotation.Nullable;
 import java.util.*;
 
-public abstract class BaseGadget extends Item {
+public abstract class BaseGadget extends Item implements IComponentItem {
+
+    private List<IItemComponent> components;
 
     public BaseGadget() {
-        super(new Properties()
-                .stacksTo(1));
+        super(new Properties().stacksTo(1));
     }
 
-    /**
-     * Forge Energy Storage methods
-     */
+    /// GregTech EU Energy
 
-    public abstract int getEnergyMax();
+    public abstract long getEnergyMax();
 
-    public abstract int getEnergyCost();
+    public abstract long getEnergyCost();
+
+    public abstract int getEnergyTier();
 
     @Override
-    public int getMaxDamage(ItemStack stack) {
-        return getEnergyMax();
+    public List<IItemComponent> getComponents() {
+        if (components == null) {
+            if (!Config.isLoaded()) {
+                return List.of(ElectricStats.createElectricItem(getDefaultEnergyMax(), getDefaultEnergyTier()));
+            }
+            components = List.of(ElectricStats.createElectricItem(getEnergyMax(), getEnergyTier()));
+        }
+        return components;
     }
 
     @Override
-    public boolean isBarVisible(ItemStack stack) {
-        IEnergyStorage energy = stack.getCapability(ForgeCapabilities.ENERGY, null).orElse(null);
-        return (energy.getEnergyStored() < energy.getMaxEnergyStored());
+    public void attachComponents(IItemComponent... extra) {
+        var list = new ArrayList<>(getComponents());
+        Collections.addAll(list, extra);
+        this.components = List.copyOf(list);
     }
+
+    protected abstract long getDefaultEnergyMax();
+
+    protected abstract int getDefaultEnergyTier();
 
     @Nullable
     @Override
     public ICapabilityProvider initCapabilities(ItemStack stack, @Nullable CompoundTag nbt) {
-        return new CapabilityEnergyProvider(stack, getEnergyMax());
+        return IComponentItem.super.initCapabilities(stack, nbt);
+    }
+
+    @Override
+    public boolean isBarVisible(ItemStack stack) {
+        IElectricItem electricItem = GTCapabilityHelper.getElectricItem(stack);
+        return electricItem != null && electricItem.getMaxCharge() > 0 && electricItem.getCharge() < electricItem.getMaxCharge();
     }
 
     @Override
     public int getBarWidth(ItemStack stack) {
-        return stack.getCapability(ForgeCapabilities.ENERGY, null)
-                .map(e -> Math.min(13 * e.getEnergyStored() / e.getMaxEnergyStored(), 13))
-                .orElse(0);
+        IElectricItem electricItem = GTCapabilityHelper.getElectricItem(stack);
+        if (electricItem == null || electricItem.getMaxCharge() <= 0) return 0;
+        return (int) Math.min(13L * electricItem.getCharge() / electricItem.getMaxCharge(), 13L);
     }
 
     @Override
     public int getBarColor(ItemStack stack) {
-        return stack.getCapability(ForgeCapabilities.ENERGY)
-                .map(e -> Mth.hsvToRgb(Math.max(0.0F, (float) e.getEnergyStored() / (float) e.getMaxEnergyStored()) / 3.0F, 1.0F, 1.0F))
-                .orElse(super.getBarColor(stack));
+        IElectricItem electricItem = GTCapabilityHelper.getElectricItem(stack);
+        if (electricItem == null || electricItem.getMaxCharge() <= 0) return super.getBarColor(stack);
+        float ratio = (float) ((double) electricItem.getCharge() / (double) electricItem.getMaxCharge());
+        return Mth.hsvToRgb(Math.max(0.0F, ratio) / 3.0F, 1.0F, 1.0F);
     }
 
     @OnlyIn(Dist.CLIENT)
@@ -98,8 +123,7 @@ public abstract class BaseGadget extends Item {
         boolean sneakPressed = Screen.hasShiftDown();
 
         if (!sneakPressed) {
-            tooltip.add(Component.translatable("buildinggadgets2.tooltips.holdshift",
-                            "shift")
+            tooltip.add(Component.translatable("buildinggadgets2.tooltips.holdshift", "shift")
                     .withStyle(ChatFormatting.GRAY));
         } else {
             DimBlockPos boundTo = GadgetNBT.getBoundPos(stack);
@@ -108,24 +132,19 @@ public abstract class BaseGadget extends Item {
             }
         }
 
-        stack.getCapability(ForgeCapabilities.ENERGY, null)
-                .ifPresent(energy -> {
-                    MutableComponent energyText = !sneakPressed
-                            ? Component.translatable("buildinggadgets2.tooltips.energy", MagicHelpers.tidyValue(energy.getEnergyStored()), MagicHelpers.tidyValue(energy.getMaxEnergyStored()))
-                            : Component.translatable("buildinggadgets2.tooltips.energy", String.format("%,d", energy.getEnergyStored()), String.format("%,d", energy.getMaxEnergyStored()));
-                    tooltip.add(energyText.withStyle(ChatFormatting.GREEN));
-                });
-
+        IElectricItem electricItem = GTCapabilityHelper.getElectricItem(stack);
+        if (electricItem != null) {
+            ElectricStats.addCurrentChargeTooltip(tooltip, electricItem.getCharge(), electricItem.getMaxCharge(), electricItem.getTier());
+        }
     }
 
-    /**
-     * Implementation level of for the onAction & onShiftAction methods below.
-     */
+    /// Actions
+
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack gadget = player.getItemInHand(hand);
 
-        if (level.isClientSide()) //No client
+        if (level.isClientSide())
             return InteractionResultHolder.success(gadget);
 
         BlockHitResult lookingAt = VectorHelper.getLookingAt(player, gadget);
@@ -136,7 +155,7 @@ public abstract class BaseGadget extends Item {
         if (player.isShiftKeyDown()) {
             if (GadgetNBT.getSetting(gadget, "bind")) {
                 if (bindToInventory(level, player, gadget, lookingAt)) {
-                    GadgetNBT.toggleSetting(gadget, "bind"); //Turn off bind
+                    GadgetNBT.toggleSetting(gadget, "bind");
                     return InteractionResultHolder.success(gadget);
                 } else {
                     return InteractionResultHolder.fail(gadget);
@@ -159,6 +178,13 @@ public abstract class BaseGadget extends Item {
     public boolean bindToInventory(Level level, Player player, ItemStack gadget, BlockHitResult lookingAt) {
         BlockEntity blockEntity = level.getBlockEntity(lookingAt.getBlockPos());
         if (blockEntity != null) {
+            // Support direct in-world binding to AE2 Wireless Access Points as well as item containers
+            if (blockEntity instanceof IWirelessAccessPoint) {
+                GadgetNBT.setBoundPos(gadget, new DimBlockPos(level, lookingAt.getBlockPos()));
+                GadgetNBT.setToolValue(gadget, -1, "binddirection");
+                player.displayClientMessage(Component.translatable("buildinggadgets2.messages.bindsuccess", lookingAt.getBlockPos().toShortString()), true);
+                return true;
+            }
             LazyOptional<IItemHandler> handler = blockEntity.getCapability(ForgeCapabilities.ITEM_HANDLER, lookingAt.getDirection());
             if (handler.isPresent()) {
                 GadgetNBT.setBoundPos(gadget, new DimBlockPos(level, lookingAt.getBlockPos()));
@@ -168,9 +194,9 @@ public abstract class BaseGadget extends Item {
             }
         }
         DimBlockPos existingBind = GadgetNBT.getBoundPos(gadget);
-        if (existingBind == null)
+        if (existingBind == null) {
             player.displayClientMessage(Component.translatable("buildinggadgets2.messages.bindfailed"), true);
-        else {
+        } else {
             GadgetNBT.clearBoundPos(gadget);
             player.displayClientMessage(Component.translatable("buildinggadgets2.messages.bindremoved"), true);
             return true;
@@ -178,22 +204,15 @@ public abstract class BaseGadget extends Item {
         return false;
     }
 
-    /**
-     * Rotates through the registered building modes, useful for key bindings.
-     *
-     * @param stack the gadget
-     * @return the selected mode's id
-     */
     public ResourceLocation rotateModes(ItemStack stack) {
         ImmutableSortedSet<BaseMode> modesForGadget = GadgetModes.INSTANCE.getModesForGadget(this.gadgetTarget());
-        var arrayOfModes = new ArrayList<>(modesForGadget); // This is required to work with index's
+        var arrayOfModes = new ArrayList<>(modesForGadget);
         var currentMode = GadgetNBT.getMode(stack);
 
         var modeIndex = arrayOfModes.indexOf(currentMode);
 
-        // Fix the mode or move it back to zero if the next index is outside of the list
-        if (modeIndex == -1 || (++modeIndex > arrayOfModes.size())) {
-            modeIndex = 0; // Use zero if for some reason we can't find the mode
+        if (modeIndex == -1 || (++modeIndex >= arrayOfModes.size())) {
+            modeIndex = 0;
         }
 
         var mode = arrayOfModes.get(modeIndex);
@@ -241,11 +260,11 @@ public abstract class BaseGadget extends Item {
         if (undoList.isEmpty()) return;
         Collections.reverse(undoList);
 
-        ArrayList<BlockPos> todoList = new ArrayList<>();
+        ArrayList<BlockPos> todoList = new ArrayList<>(undoList.size());
         for (StatePos statePos : undoList) {
             todoList.add(statePos.pos);
         }
-        boolean giveItemsBack = !player.isCreative(); //Might want more conditions later?
+        boolean giveItemsBack = !player.isCreative();
         BuildingUtils.removeTickHandler(level, player, todoList, giveItemsBack, giveItemsBack, gadget);
     }
 }

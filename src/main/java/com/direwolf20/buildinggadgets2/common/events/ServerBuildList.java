@@ -25,6 +25,7 @@ public class ServerBuildList {
     public Level level;
     public ArrayList<StatePos> statePosList;
     public ArrayList<TagPos> teData;
+    public boolean isCopyConfig;
     public byte renderType;
     public UUID playerUUID;
     public int originalSize;

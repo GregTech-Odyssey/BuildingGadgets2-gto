@@ -32,6 +32,7 @@ public enum GadgetModes {
             add(new Stairs());
             add(new HorizontalRow(false));
             add(new Grid(false));
+            add(new CableLine());
         }});
 
         // Exchanging Gadget

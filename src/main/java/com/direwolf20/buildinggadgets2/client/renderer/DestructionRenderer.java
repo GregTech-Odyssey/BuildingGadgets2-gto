@@ -45,8 +45,8 @@ public class DestructionRenderer {
 
         MultiBufferSource.BufferSource buffer = Minecraft.getInstance().renderBuffers().bufferSource();
         VertexConsumer builder = buffer.getBuffer(OurRenderTypes.MissingBlockOverlay);
-        final int[] counter = {BuildingUtils.getEnergyStored(gadget)};
-        final int energyCost = BuildingUtils.getEnergyCost(gadget);
+        final long[] counter = {BuildingUtils.getEnergyStored(gadget)};
+        final long energyCost = BuildingUtils.getEnergyCost(gadget);
         //Todo More Efficient for more FPS, consider a VBO?
         GadgetUtils.getDestructionArea(level, startBlock, facing, player, gadget)
                 .forEach(pos -> {

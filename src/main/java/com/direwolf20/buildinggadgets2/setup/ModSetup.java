@@ -2,9 +2,12 @@ package com.direwolf20.buildinggadgets2.setup;
 
 import com.direwolf20.buildinggadgets2.BuildingGadgets2;
 import com.direwolf20.buildinggadgets2.common.events.ServerTickHandler;
+import com.direwolf20.buildinggadgets2.common.items.BaseGadget;
 import com.direwolf20.buildinggadgets2.common.network.PacketHandler;
-import com.direwolf20.buildinggadgets2.integration.AE2Integration;
 import com.direwolf20.buildinggadgets2.integration.AE2Methods;
+import com.gregtechceu.gtceu.api.capability.GTCapabilityHelper;
+import com.gregtechceu.gtceu.api.capability.item.IElectricItem;
+
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.CreativeModeTab;
@@ -20,9 +23,7 @@ public class ModSetup {
     public static void init(final FMLCommonSetupEvent event) {
         PacketHandler.register();
         MinecraftForge.EVENT_BUS.register(ServerTickHandler.class);
-        if (AE2Integration.isLoaded()) {
-            AE2Methods.registerItems();
-        }
+        AE2Methods.registerItems();
     }
 
     public static final String TAB_NAME = "buildinggadgets2";
@@ -35,6 +36,14 @@ public class ModSetup {
                 Registration.ITEMS.getEntries().forEach(e -> {
                     Item item = e.get();
                     output.accept(item);
+                    if (item instanceof BaseGadget) {
+                        ItemStack charged = new ItemStack(item);
+                        IElectricItem electricItem = GTCapabilityHelper.getElectricItem(charged);
+                        if (electricItem != null) {
+                            electricItem.charge(electricItem.getMaxCharge(), Integer.MAX_VALUE, true, false);
+                            output.accept(charged);
+                        }
+                    }
                 });
             })
             .build());

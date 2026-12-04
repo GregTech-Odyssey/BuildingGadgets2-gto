@@ -2,15 +2,19 @@ package com.direwolf20.buildinggadgets2.common.blockentities;
 
 import com.direwolf20.buildinggadgets2.client.particles.fluidparticle.FluidFlowParticleData;
 import com.direwolf20.buildinggadgets2.client.particles.itemparticle.ItemFlowParticleData;
+import com.direwolf20.buildinggadgets2.integration.GTIntegration;
 import com.direwolf20.buildinggadgets2.setup.Registration;
+import com.direwolf20.buildinggadgets2.util.DimBlockPos;
 import com.direwolf20.buildinggadgets2.util.GadgetUtils;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtUtils;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
@@ -22,8 +26,10 @@ import net.minecraft.world.phys.AABB;
 import net.minecraftforge.fluids.FluidStack;
 
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 import java.util.List;
 import java.util.Random;
+import java.util.UUID;
 
 import static com.direwolf20.buildinggadgets2.util.GadgetUtils.getSimpleItemForBlock;
 
@@ -36,6 +42,12 @@ public class RenderBlockBE extends BlockEntity {
     public boolean shrinking;
     public boolean exchanging;
     public byte renderType;
+    @Nullable
+    private UUID ownerUUID;
+    @Nullable
+    private DimBlockPos boundPos;
+    @Nullable
+    private Direction boundDir;
 
     public RenderBlockBE(BlockPos pos, BlockState state) {
         super(Registration.RenderBlock_BE.get(), pos, state);
@@ -177,10 +189,18 @@ public class RenderBlockBE extends BlockEntity {
         level.setBlockAndUpdate(this.getBlockPos(), adjustedState);
         if (blockEntityData != null) {
             BlockEntity newBE = level.getBlockEntity(this.getBlockPos());
-            try {
-                newBE.load(blockEntityData);
-            } catch (Exception e) {
-                System.out.println("Failed to restore tile data for block at: " + this.getBlockPos() + " with NBT: " + blockEntityData + ". Consider adding it to the blacklist");
+            if (newBE != null && level instanceof ServerLevel serverLevel) {
+                if (GTIntegration.isCopyConfigTag(blockEntityData)) {
+                    ServerPlayer player = ownerUUID != null ? serverLevel.getServer().getPlayerList().getPlayer(ownerUUID) : null;
+                    GTIntegration.applyCopyConfig(serverLevel, newBE, blockEntityData, player, boundPos, boundDir);
+                } else {
+                    try {
+                        newBE.load(blockEntityData);
+                        GTIntegration.onBlockEntityRestored(serverLevel, newBE);
+                    } catch (Exception e) {
+                        System.out.println("Failed to restore tile data for block at: " + this.getBlockPos() + " with NBT: " + blockEntityData + ". Consider adding it to the blacklist");
+                    }
+                }
             }
         }
     }
@@ -231,6 +251,12 @@ public class RenderBlockBE extends BlockEntity {
     public void setBlockEntityData(CompoundTag tag) {
         blockEntityData = tag;
         markDirtyClient();
+    }
+
+    public void setOwnerContext(@Nullable UUID ownerUUID, @Nullable DimBlockPos boundPos, @Nullable Direction boundDir) {
+        this.ownerUUID = ownerUUID;
+        this.boundPos = boundPos;
+        this.boundDir = boundDir;
     }
 
     /** Misc Methods for TE's */

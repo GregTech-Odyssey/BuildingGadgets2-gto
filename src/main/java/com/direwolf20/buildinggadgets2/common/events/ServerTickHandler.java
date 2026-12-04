@@ -73,9 +73,14 @@ public class ServerTickHandler {
     }
 
     public static void addTEData(UUID buildUUID, ArrayList<TagPos> teData) {
+        addTEData(buildUUID, teData, false);
+    }
+
+    public static void addTEData(UUID buildUUID, ArrayList<TagPos> teData, boolean isCopyConfig) {
         ServerBuildList serverBuildList = buildMap.get(buildUUID);
         if (serverBuildList == null) return;
         serverBuildList.teData = teData;
+        serverBuildList.isCopyConfig = isCopyConfig;
     }
 
     public static boolean gadgetWorking(UUID gadgetUUID) {
@@ -104,7 +109,7 @@ public class ServerTickHandler {
             ServerBuildList serverBuildList = entry.getValue();
             if (entry.getValue().statePosList.isEmpty()) {
                 Player player = event.getServer().getPlayerList().getPlayer(serverBuildList.playerUUID); //We check for the player - if they exist, they finished building - if not they logged off. Remove data from map only if finished building
-                if (serverBuildList.teData != null && !serverBuildList.buildType.equals(ServerBuildList.BuildType.CUT) && player != null) { //If we had teData this was from a cut-Paste, so remove the data from world data if we're not cutting
+                if (serverBuildList.teData != null && !serverBuildList.isCopyConfig && !serverBuildList.buildType.equals(ServerBuildList.BuildType.CUT) && player != null) { //If we had teData this was from a cut-Paste, so remove the data from world data if we're not cutting
                     BG2Data bg2Data = BG2Data.get(Objects.requireNonNull(serverBuildList.level.getServer()).overworld());
                     bg2Data.getCopyPasteList(GadgetNBT.getUUID(serverBuildList.gadget), true); //Remove the data
                     bg2Data.getTEMap(GadgetNBT.getUUID(serverBuildList.gadget)); //Remove the TE data
@@ -193,19 +198,23 @@ public class ServerTickHandler {
 
         be.setRenderData(Blocks.AIR.defaultBlockState(), blockState, serverBuildList.renderType);
 
-        if (serverBuildList.teData == null && bg2Data.containsUndoList(serverBuildList.buildUUID)) { //Only track 'real undos' for non cut-pasted data
+        if ((serverBuildList.teData == null || serverBuildList.isCopyConfig) && bg2Data.containsUndoList(serverBuildList.buildUUID)) { //Only track 'real undos' for non cut-pasted data
             serverBuildList.addToBuiltList(new StatePos(blockState, blockPos));
             bg2Data.addToUndoList(serverBuildList.buildUUID, serverBuildList.actuallyBuildList, level);
         }
 
-        if (serverBuildList.teData != null) { //If theres ANY TE data (even an empty list), we are doing a cut paste
-            serverBuildList.addToBuiltList(new StatePos(blockState, statePos.pos)); //Add the non-adjust blockpos to the list for reference later
-            bg2Data.addToUndoList(GadgetNBT.getUUID(serverBuildList.gadget), serverBuildList.actuallyBuildList, level);
-
-            CompoundTag compoundTag = serverBuildList.getTagForPos(blockPos); //First check if theres TE data for this block
+        if (serverBuildList.teData != null) {
+            CompoundTag compoundTag = serverBuildList.getTagForPos(blockPos);
             if (!compoundTag.isEmpty()) {
                 be.setBlockEntityData(compoundTag);
-                bg2Data.addToTEMap(GadgetNBT.getUUID(serverBuildList.gadget), serverBuildList.teData); //If the server crashes mid-build you'll maybe dupe blocks but at least not dupe TE data? TODO Improve
+                be.setOwnerContext(serverBuildList.playerUUID, serverBuildList.boundPos, serverBuildList.getDirection());
+            }
+            if (!serverBuildList.isCopyConfig) {
+                serverBuildList.addToBuiltList(new StatePos(blockState, statePos.pos));
+                bg2Data.addToUndoList(GadgetNBT.getUUID(serverBuildList.gadget), serverBuildList.actuallyBuildList, level);
+                if (!compoundTag.isEmpty()) {
+                    bg2Data.addToTEMap(GadgetNBT.getUUID(serverBuildList.gadget), serverBuildList.teData);
+                }
             }
         }
     }
@@ -336,18 +345,22 @@ public class ServerTickHandler {
         if (drawSize != -1) //Only if changed from default
             be.drawSize = drawSize;
 
-        if (serverBuildList.teData == null && bg2Data.containsUndoList(serverBuildList.buildUUID)) {
+        if ((serverBuildList.teData == null || serverBuildList.isCopyConfig) && bg2Data.containsUndoList(serverBuildList.buildUUID)) {
             serverBuildList.addToBuiltList(new StatePos(oldState, blockPos));
             bg2Data.addToUndoList(serverBuildList.buildUUID, serverBuildList.actuallyBuildList, level);
         }
-        if (serverBuildList.teData != null) { //If theres ANY TE data (even an empty list), we are doing a cut paste
-            serverBuildList.addToBuiltList(new StatePos(blockState, statePos.pos)); //Add the non-adjust blockpos to the list for reference later
-            bg2Data.addToUndoList(GadgetNBT.getUUID(serverBuildList.gadget), serverBuildList.actuallyBuildList, level);
-
-            CompoundTag compoundTag = serverBuildList.getTagForPos(blockPos); //First check if theres TE data for this block
+        if (serverBuildList.teData != null) {
+            CompoundTag compoundTag = serverBuildList.getTagForPos(blockPos);
             if (!compoundTag.isEmpty()) {
                 be.setBlockEntityData(compoundTag);
-                bg2Data.addToTEMap(GadgetNBT.getUUID(serverBuildList.gadget), serverBuildList.teData); //If the server crashes mid-build you'll maybe dupe blocks but at least not dupe TE data? TODO Improve
+                be.setOwnerContext(serverBuildList.playerUUID, serverBuildList.boundPos, serverBuildList.getDirection());
+            }
+            if (!serverBuildList.isCopyConfig) {
+                serverBuildList.addToBuiltList(new StatePos(blockState, statePos.pos));
+                bg2Data.addToUndoList(GadgetNBT.getUUID(serverBuildList.gadget), serverBuildList.actuallyBuildList, level);
+                if (!compoundTag.isEmpty()) {
+                    bg2Data.addToTEMap(GadgetNBT.getUUID(serverBuildList.gadget), serverBuildList.teData);
+                }
             }
         }
     }

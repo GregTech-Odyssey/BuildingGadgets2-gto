@@ -14,6 +14,8 @@ import com.direwolf20.buildinggadgets2.util.datatypes.StatePos;
 import com.direwolf20.buildinggadgets2.util.datatypes.TagPos;
 import com.direwolf20.buildinggadgets2.util.modes.Cut;
 import com.direwolf20.buildinggadgets2.util.modes.Paste;
+import com.gregtechceu.gtceu.api.GTValues;
+
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
@@ -41,13 +43,28 @@ public class GadgetCutPaste extends BaseGadget {
     }
 
     @Override
-    public int getEnergyMax() {
+    public long getEnergyMax() {
         return Config.CUTPASTEGADGET_MAXPOWER.get();
     }
 
     @Override
-    public int getEnergyCost() {
+    public long getEnergyCost() {
         return Config.CUTPASTEGADGET_NEWCOST.get();
+    }
+
+    @Override
+    public int getEnergyTier() {
+        return Config.CUTPASTEGADGET_TIER.get();
+    }
+
+    @Override
+    protected long getDefaultEnergyMax() {
+        return 64_000_000L;
+    }
+
+    @Override
+    protected int getDefaultEnergyTier() {
+        return GTValues.IV;
     }
 
     @OnlyIn(Dist.CLIENT)
@@ -145,7 +162,7 @@ public class GadgetCutPaste extends BaseGadget {
             return;
         }
 
-        int totalCost = gadgetCutPaste.getEnergyCost() * (int) size;
+        long totalCost = gadgetCutPaste.getEnergyCost() * size;
         if (!player.isCreative() && !BuildingUtils.hasEnoughEnergy(heldItem, totalCost)) {
             player.displayClientMessage(Component.translatable("buildinggadgets2.messages.notenoughenergy", totalCost, BuildingUtils.getEnergyStored(heldItem)), false);
             return;

@@ -36,6 +36,7 @@
   "buildinggadgets2.messages.render_set": "放置及撤销特效：%s",
   "buildinggadgets2.messages.undofailedunloaded": "撤销失败：区块未加载（距离过远）：%s",
   "buildinggadgets2.modes.build_to_me": "建造至玩家位置",
+  "buildinggadgets2.modes.cable_line": "线缆直线",
   "buildinggadgets2.modes.copy": "复制",
   "buildinggadgets2.modes.cut": "剪切",
   "buildinggadgets2.modes.grid": "网格",

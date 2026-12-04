@@ -2,6 +2,8 @@ package com.direwolf20.buildinggadgets2.common.items;
 
 import com.direwolf20.buildinggadgets2.api.gadgets.GadgetTarget;
 import com.direwolf20.buildinggadgets2.common.blocks.RenderBlock;
+import com.direwolf20.buildinggadgets2.common.events.ServerTickHandler;
+import com.direwolf20.buildinggadgets2.integration.GTIntegration;
 import com.direwolf20.buildinggadgets2.setup.Config;
 import com.direwolf20.buildinggadgets2.util.BuildingUtils;
 import com.direwolf20.buildinggadgets2.util.GadgetNBT;
@@ -9,8 +11,14 @@ import com.direwolf20.buildinggadgets2.util.GadgetUtils;
 import com.direwolf20.buildinggadgets2.util.Styles;
 import com.direwolf20.buildinggadgets2.util.context.ItemActionContext;
 import com.direwolf20.buildinggadgets2.util.datatypes.StatePos;
+import com.direwolf20.buildinggadgets2.util.datatypes.TagPos;
 import com.direwolf20.buildinggadgets2.util.modes.BaseMode;
+import com.direwolf20.buildinggadgets2.util.modes.CableLine;
+import com.gregtechceu.gtceu.api.GTValues;
+import com.gregtechceu.gtceu.api.block.PipeBlock;
+
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.Direction;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionResultHolder;
@@ -32,13 +40,28 @@ public class GadgetBuilding extends BaseGadget {
     }
 
     @Override
-    public int getEnergyMax() {
+    public long getEnergyMax() {
         return Config.BUILDINGGADGET_MAXPOWER.get();
     }
 
     @Override
-    public int getEnergyCost() {
+    public long getEnergyCost() {
         return Config.BUILDINGGADGET_COST.get();
+    }
+
+    @Override
+    public int getEnergyTier() {
+        return Config.BUILDINGGADGET_TIER.get();
+    }
+
+    @Override
+    protected long getDefaultEnergyMax() {
+        return 4_000_000L;
+    }
+
+    @Override
+    protected int getDefaultEnergyTier() {
+        return GTValues.HV;
     }
 
     @OnlyIn(Dist.CLIENT)
@@ -69,9 +92,22 @@ public class GadgetBuilding extends BaseGadget {
         if (setState.isAir()) return InteractionResultHolder.pass(gadget);
 
         var mode = GadgetNBT.getMode(gadget);
-        ArrayList<StatePos> buildList = mode.collect(context.hitResult().getDirection(), context.player(), getHitPos(context), setState);
+        Direction hitSide = context.hitResult().getDirection();
+        ArrayList<StatePos> buildList = mode.collect(hitSide, context.player(), getHitPos(context), setState);
 
         UUID buildUUID = BuildingUtils.build(context.level(), context.player(), buildList, getHitPos(context), gadget, true);
+        if (mode instanceof CableLine && setState.getBlock() instanceof PipeBlock<?, ?, ?> && !buildList.isEmpty()) {
+            ArrayList<TagPos> cableTags = new ArrayList<>(buildList.size());
+            int forwardBit = 1 << hitSide.ordinal();
+            int backBit = 1 << hitSide.getOpposite().ordinal();
+            int lastIdx = buildList.size() - 1;
+            for (int i = 0; i <= lastIdx; i++) {
+                int mask = backBit; // connect first pipe to starting face, subsequent pipes to previous pipe
+                if (i < lastIdx) mask |= forwardBit;
+                cableTags.add(new TagPos(GTIntegration.createCableConnectTag(mask), buildList.get(i).pos));
+            }
+            ServerTickHandler.addTEData(buildUUID, cableTags, true);
+        }
         GadgetUtils.addToUndoList(context.level(), gadget, new ArrayList<>(), buildUUID);
         GadgetNBT.clearAnchorPos(gadget);
         return InteractionResultHolder.success(gadget);

@@ -1,0 +1,334 @@
+package com.direwolf20.buildinggadgets2.integration;
+
+import com.direwolf20.buildinggadgets2.util.BuildingUtils;
+import com.direwolf20.buildinggadgets2.util.DimBlockPos;
+import com.gregtechceu.gtceu.api.block.MetaMachineBlock;
+import com.gregtechceu.gtceu.api.block.PipeBlock;
+import com.gregtechceu.gtceu.api.blockentity.GTBlockEntity;
+import com.gregtechceu.gtceu.api.blockentity.MetaMachineBlockEntity;
+import com.gregtechceu.gtceu.api.blockentity.PipeBlockEntity;
+import com.gregtechceu.gtceu.api.capability.IControllable;
+import com.gregtechceu.gtceu.api.capability.ICoverable;
+import com.gregtechceu.gtceu.api.cover.CoverBehavior;
+import com.gregtechceu.gtceu.api.cover.CoverDefinition;
+import com.gregtechceu.gtceu.api.machine.MetaMachine;
+import com.gregtechceu.gtceu.api.machine.feature.IAutoOutputFluid;
+import com.gregtechceu.gtceu.api.machine.feature.IAutoOutputItem;
+import com.gregtechceu.gtceu.api.machine.feature.IMufflableMachine;
+import com.gregtechceu.gtceu.api.machine.feature.multiblock.IDistinctPart;
+import com.gregtechceu.gtceu.api.registry.GTRegistries;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+
+import com.gto.datasynclib.datastream.codec.JavaValueOps;
+import com.gto.datasynclib.network.DataSyncNetwork;
+import com.suried.gtoutils.schedule.Schedulers;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * GregTech-Modern integration for preserving machine/pipe settings, covers, and auto-connecting cables.
+ */
+public final class GTIntegration {
+
+    public static final String TAG_GT_COPY_CONFIG = "bg2_gt_config";
+    public static final String TAG_CABLE_CONNECT_MASK = "bg2_gt_cable_mask";
+
+    private static final String KEY_FRONT_FACING = "frontFacing";
+    private static final String KEY_PAINT_COLOR = "paintColor";
+    private static final String KEY_WORKING = "working";
+    private static final String KEY_MUFFLED = "muffled";
+    private static final String KEY_DISTINCT = "distinct";
+    private static final String KEY_ITEM_OUT_FACE = "itemOutFace";
+    private static final String KEY_ITEM_AUTO_OUT = "itemAutoOut";
+    private static final String KEY_ITEM_ALLOW_IN = "itemAllowIn";
+    private static final String KEY_FLUID_OUT_FACE = "fluidOutFace";
+    private static final String KEY_FLUID_AUTO_OUT = "fluidAutoOut";
+    private static final String KEY_FLUID_ALLOW_IN = "fluidAllowIn";
+    private static final String KEY_CONNECTIONS = "connections";
+    private static final String KEY_BLOCKED = "blocked";
+    private static final String KEY_COVERS = "covers";
+    private static final String KEY_COVER_SIDE = "side";
+    private static final String KEY_COVER_ID = "id";
+    private static final String KEY_COVER_ITEM = "item";
+    private static final String KEY_COVER_DATA = "data";
+
+    private static final Direction[] DIRECTIONS = Direction.values();
+
+    private GTIntegration() {}
+
+    public static boolean isGTBlock(BlockState state) {
+        var block = state.getBlock();
+        return block instanceof MetaMachineBlock || block instanceof PipeBlock<?, ?, ?>;
+    }
+
+    public static boolean isCopyConfigTag(@Nullable CompoundTag tag) {
+        return tag != null && (tag.getBoolean(TAG_GT_COPY_CONFIG) || tag.contains(TAG_CABLE_CONNECT_MASK));
+    }
+
+    public static CompoundTag createCableConnectTag(int connectionMask) {
+        var tag = new CompoundTag();
+        tag.putInt(TAG_CABLE_CONNECT_MASK, connectionMask);
+        return tag;
+    }
+
+    /// Capture GT configuration during Copy
+
+    @Nullable
+    public static CompoundTag captureCopyConfig(@Nullable BlockEntity be) {
+        if (be instanceof MetaMachineBlockEntity mbe) {
+            return captureMachineConfig(mbe.getMetaMachine());
+        }
+        if (be instanceof PipeBlockEntity<?, ?> pipe) {
+            return capturePipeConfig(pipe);
+        }
+        return null;
+    }
+
+    @Nullable
+    private static CompoundTag captureMachineConfig(MetaMachine machine) {
+        var tag = new CompoundTag();
+        boolean hasData = false;
+
+        if (machine.hasFrontFacing()) {
+            tag.putByte(KEY_FRONT_FACING, (byte) machine.getFrontFacing().ordinal());
+            hasData = true;
+        }
+        if (machine.getPaintingColor() != machine.getDefaultPaintingColor()) {
+            tag.putInt(KEY_PAINT_COLOR, machine.getPaintingColor());
+            hasData = true;
+        }
+        if (machine instanceof IControllable controllable) {
+            tag.putBoolean(KEY_WORKING, controllable.isWorkingEnabled());
+            hasData = true;
+        }
+        if (machine instanceof IMufflableMachine mufflable && mufflable.isMuffled()) {
+            tag.putBoolean(KEY_MUFFLED, true);
+            hasData = true;
+        }
+        if (machine instanceof IDistinctPart distinct && distinct.isDistinct()) {
+            tag.putBoolean(KEY_DISTINCT, true);
+            hasData = true;
+        }
+        if (machine instanceof IAutoOutputItem autoItem) {
+            Direction outFace = autoItem.getOutputFacingItems();
+            if (outFace != null) tag.putByte(KEY_ITEM_OUT_FACE, (byte) outFace.ordinal());
+            tag.putBoolean(KEY_ITEM_AUTO_OUT, autoItem.isAutoOutputItems());
+            tag.putBoolean(KEY_ITEM_ALLOW_IN, autoItem.isAllowInputFromOutputSideItems());
+            hasData = true;
+        }
+        if (machine instanceof IAutoOutputFluid autoFluid) {
+            Direction outFace = autoFluid.getOutputFacingFluids();
+            if (outFace != null) tag.putByte(KEY_FLUID_OUT_FACE, (byte) outFace.ordinal());
+            tag.putBoolean(KEY_FLUID_AUTO_OUT, autoFluid.isAutoOutputFluids());
+            tag.putBoolean(KEY_FLUID_ALLOW_IN, autoFluid.isAllowInputFromOutputSideFluids());
+            hasData = true;
+        }
+
+        ListTag covers = captureCovers(machine.getCoverContainer());
+        if (!covers.isEmpty()) {
+            tag.put(KEY_COVERS, covers);
+            hasData = true;
+        }
+
+        if (!hasData) return null;
+        tag.putBoolean(TAG_GT_COPY_CONFIG, true);
+        return tag;
+    }
+
+    @Nullable
+    private static CompoundTag capturePipeConfig(PipeBlockEntity<?, ?> pipe) {
+        var tag = new CompoundTag();
+        tag.putInt(KEY_CONNECTIONS, pipe.getConnections());
+        int blocked = pipe.getBlockedConnections();
+        if (blocked != 0) tag.putInt(KEY_BLOCKED, blocked);
+        if (pipe.getPaintingColor() != pipe.getDefaultPaintingColor()) {
+            tag.putInt(KEY_PAINT_COLOR, pipe.getPaintingColor());
+        }
+        if (!pipe.isWorkingEnabled()) {
+            tag.putBoolean(KEY_WORKING, false);
+        }
+        ListTag covers = captureCovers(pipe.getCoverContainer());
+        if (!covers.isEmpty()) {
+            tag.put(KEY_COVERS, covers);
+        }
+        tag.putBoolean(TAG_GT_COPY_CONFIG, true);
+        return tag;
+    }
+
+    private static ListTag captureCovers(ICoverable coverable) {
+        var list = new ListTag();
+        for (Direction side : DIRECTIONS) {
+            CoverBehavior cover = coverable.getCoverAtSide(side);
+            if (cover == null) continue;
+            var entry = new CompoundTag();
+            entry.putByte(KEY_COVER_SIDE, (byte) side.ordinal());
+            entry.putString(KEY_COVER_ID, cover.coverDefinition.getId().toString());
+            entry.put(KEY_COVER_ITEM, cover.getAttachItem().copyWithCount(1).save(new CompoundTag()));
+            entry.putByteArray(KEY_COVER_DATA, JavaValueOps.INSTANCE.toBytes(cover.getFieldDataManager().writeToValue(JavaValueOps.INSTANCE)));
+            list.add(entry);
+        }
+        return list;
+    }
+
+    /// Apply GT configuration or cable connections after placement
+
+    public static void applyCopyConfig(ServerLevel level, BlockEntity be, CompoundTag tag,
+                                       @Nullable ServerPlayer player, @Nullable DimBlockPos boundPos, @Nullable Direction boundDir) {
+        if (tag.contains(TAG_CABLE_CONNECT_MASK) && be instanceof PipeBlockEntity<?, ?> pipe) {
+            int mask = tag.getInt(TAG_CABLE_CONNECT_MASK);
+            for (Direction side : DIRECTIONS) {
+                if ((mask & (1 << side.ordinal())) != 0) {
+                    pipe.setConnection(side, true, false);
+                }
+            }
+            onBlockEntityRestored(level, pipe);
+            return;
+        }
+
+        if (be instanceof MetaMachineBlockEntity mbe) {
+            applyMachineConfig(mbe.getMetaMachine(), tag, player, boundPos, boundDir);
+            onBlockEntityRestored(level, mbe);
+        } else if (be instanceof PipeBlockEntity<?, ?> pipe) {
+            applyPipeConfig(pipe, tag, player, boundPos, boundDir);
+            onBlockEntityRestored(level, pipe);
+        }
+    }
+
+    private static void applyMachineConfig(MetaMachine machine, CompoundTag tag,
+                                           @Nullable ServerPlayer player, @Nullable DimBlockPos boundPos, @Nullable Direction boundDir) {
+        if (tag.contains(KEY_FRONT_FACING) && machine.hasFrontFacing()) {
+            Direction facing = DIRECTIONS[tag.getByte(KEY_FRONT_FACING)];
+            if (machine.isFacingValid(facing)) {
+                machine.setFrontFacing(facing);
+            }
+        }
+        if (tag.contains(KEY_PAINT_COLOR)) {
+            machine.setPaintingColor(tag.getInt(KEY_PAINT_COLOR));
+        }
+        if (tag.contains(KEY_WORKING) && machine instanceof IControllable controllable) {
+            controllable.setWorkingEnabled(tag.getBoolean(KEY_WORKING));
+        }
+        if (tag.getBoolean(KEY_MUFFLED) && machine instanceof IMufflableMachine mufflable) {
+            mufflable.setMuffled(true);
+        }
+        if (tag.getBoolean(KEY_DISTINCT) && machine instanceof IDistinctPart distinct) {
+            distinct.setDistinct(true);
+        }
+        if (machine instanceof IAutoOutputItem autoItem) {
+            if (tag.contains(KEY_ITEM_OUT_FACE)) {
+                Direction outFace = DIRECTIONS[tag.getByte(KEY_ITEM_OUT_FACE)];
+                if (outFace != machine.getFrontFacing()) {
+                    autoItem.setOutputFacingItems(outFace);
+                }
+            }
+            if (tag.contains(KEY_ITEM_AUTO_OUT)) autoItem.setAutoOutputItems(tag.getBoolean(KEY_ITEM_AUTO_OUT));
+            if (tag.contains(KEY_ITEM_ALLOW_IN)) autoItem.setAllowInputFromOutputSideItems(tag.getBoolean(KEY_ITEM_ALLOW_IN));
+        }
+        if (machine instanceof IAutoOutputFluid autoFluid) {
+            if (tag.contains(KEY_FLUID_OUT_FACE)) {
+                Direction outFace = DIRECTIONS[tag.getByte(KEY_FLUID_OUT_FACE)];
+                if (outFace != machine.getFrontFacing()) {
+                    autoFluid.setOutputFacingFluids(outFace);
+                }
+            }
+            if (tag.contains(KEY_FLUID_AUTO_OUT)) autoFluid.setAutoOutputFluids(tag.getBoolean(KEY_FLUID_AUTO_OUT));
+            if (tag.contains(KEY_FLUID_ALLOW_IN)) autoFluid.setAllowInputFromOutputSideFluids(tag.getBoolean(KEY_FLUID_ALLOW_IN));
+        }
+        if (tag.contains(KEY_COVERS, Tag.TAG_LIST)) {
+            applyCovers(machine.getCoverContainer(), tag.getList(KEY_COVERS, Tag.TAG_COMPOUND), player, boundPos, boundDir);
+        }
+    }
+
+    private static void applyPipeConfig(PipeBlockEntity<?, ?> pipe, CompoundTag tag,
+                                        @Nullable ServerPlayer player, @Nullable DimBlockPos boundPos, @Nullable Direction boundDir) {
+        if (tag.contains(KEY_PAINT_COLOR)) {
+            pipe.setPaintingColor(tag.getInt(KEY_PAINT_COLOR));
+        }
+        if (tag.contains(KEY_WORKING)) {
+            pipe.setWorkingEnabled(tag.getBoolean(KEY_WORKING));
+        }
+        if (tag.contains(KEY_CONNECTIONS)) {
+            int connections = tag.getInt(KEY_CONNECTIONS);
+            for (Direction side : DIRECTIONS) {
+                if ((connections & (1 << side.ordinal())) != 0) {
+                    pipe.setConnection(side, true, false);
+                }
+            }
+        }
+        if (tag.contains(KEY_BLOCKED)) {
+            int blocked = tag.getInt(KEY_BLOCKED);
+            for (Direction side : DIRECTIONS) {
+                if ((blocked & (1 << side.ordinal())) != 0) {
+                    pipe.setBlocked(side, true);
+                }
+            }
+        }
+        if (tag.contains(KEY_COVERS, Tag.TAG_LIST)) {
+            applyCovers(pipe.getCoverContainer(), tag.getList(KEY_COVERS, Tag.TAG_COMPOUND), player, boundPos, boundDir);
+        }
+    }
+
+    private static void applyCovers(ICoverable coverable, ListTag covers,
+                                    @Nullable ServerPlayer player, @Nullable DimBlockPos boundPos, @Nullable Direction boundDir) {
+        for (int i = 0; i < covers.size(); i++) {
+            CompoundTag entry = covers.getCompound(i);
+            Direction side = DIRECTIONS[entry.getByte(KEY_COVER_SIDE)];
+            ResourceLocation id = ResourceLocation.tryParse(entry.getString(KEY_COVER_ID));
+            if (id == null) continue;
+            CoverDefinition def = GTRegistries.COVERS.get(id);
+            if (def == null || !coverable.canPlaceCoverOnSide(def, side)) continue;
+
+            ItemStack coverStack = ItemStack.of(entry.getCompound(KEY_COVER_ITEM));
+            if (coverStack.isEmpty()) continue;
+
+            if (player != null && !player.isCreative()) {
+                List<ItemStack> req = new ArrayList<>(1);
+                req.add(coverStack.copy());
+                if (!BuildingUtils.removeStacksFromInventory(player, req, false, boundPos, boundDir)) {
+                    continue;
+                }
+            }
+
+            if (coverable.placeCoverOnSide(side, coverStack, def, player)) {
+                CoverBehavior placed = coverable.getCoverAtSide(side);
+                if (placed != null && entry.contains(KEY_COVER_DATA, Tag.TAG_BYTE_ARRAY)) {
+                    var value = JavaValueOps.INSTANCE.fromBytes(entry.getByteArray(KEY_COVER_DATA));
+                    placed.getFieldDataManager().readFromValue(value, JavaValueOps.INSTANCE);
+                }
+            }
+        }
+    }
+
+    /// Post-restore sync for GTO DataSyncLib GTBlockEntity (1 tick later so client has created the BE)
+
+    public static void onBlockEntityRestored(ServerLevel level, BlockEntity be) {
+        if (!(be instanceof GTBlockEntity gtBE)) return;
+        gtBE.sync = true;
+        gtBE.setChanged();
+        BlockPos pos = gtBE.getBlockPos();
+        // Sync 1 tick later so client has received the block placement before DataSyncNetwork updates fields
+        Schedulers.of(level).schedule(1, () -> {
+            if (!level.isLoaded(pos)) return;
+            BlockEntity current = level.getBlockEntity(pos);
+            if (current instanceof GTBlockEntity currentGT && !currentGT.isRemoved()) {
+                currentGT.sync = true;
+                DataSyncNetwork.syncBlockEntityToClient(currentGT);
+                BlockState state = level.getBlockState(pos);
+                level.sendBlockUpdated(pos, state, state, 3);
+            }
+        });
+    }
+}

@@ -36,6 +36,7 @@
   "buildinggadgets2.messages.render_set": "Render Type set to: %s",
   "buildinggadgets2.messages.undofailedunloaded": "Undo Failed: Chunks are not loaded (Too far away): %s",
   "buildinggadgets2.modes.build_to_me": "Build to Me",
+  "buildinggadgets2.modes.cable_line": "Cable Line",
   "buildinggadgets2.modes.copy": "Copy",
   "buildinggadgets2.modes.cut": "Cut",
   "buildinggadgets2.modes.grid": "Grid",

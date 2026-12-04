@@ -1,13 +1,13 @@
 package com.direwolf20.buildinggadgets2.setup;
 
+import com.gregtechceu.gtceu.api.GTValues;
+
 import net.minecraftforge.common.ForgeConfigSpec;
 import net.minecraftforge.fml.ModLoadingContext;
 import net.minecraftforge.fml.config.ModConfig;
 
 public class Config {
-    public static final ForgeConfigSpec.Builder CLIENT_BUILDER = new ForgeConfigSpec.Builder();
     public static final ForgeConfigSpec.Builder COMMON_BUILDER = new ForgeConfigSpec.Builder();
-    public static final ForgeConfigSpec.Builder SERVER_BUILDER = new ForgeConfigSpec.Builder();
 
     public static final String CATEGORY_GENERAL = "general";
     public static final String CATEGORY_POWER = "power";
@@ -17,105 +17,96 @@ public class Config {
     public static final String SUBCATEGORY_COPYPASTEGADGET = "copypaste_gadget";
     public static final String SUBCATEGORY_DESTRUCTIONGADGET = "destruction_gadget";
 
-    public static ForgeConfigSpec.IntValue BUILDINGGADGET_MAXPOWER;
-    public static ForgeConfigSpec.IntValue BUILDINGGADGET_COST;
-    public static ForgeConfigSpec.IntValue EXCHANGINGGADGET_MAXPOWER;
-    public static ForgeConfigSpec.IntValue EXCHANGINGGADGET_COST;
-    public static ForgeConfigSpec.IntValue CUTPASTEGADGET_MAXPOWER;
-    public static ForgeConfigSpec.IntValue CUTPASTEGADGET_COST;
-    public static ForgeConfigSpec.IntValue CUTPASTEGADGET_NEWCOST;
-    public static ForgeConfigSpec.IntValue COPYPASTEGADGET_MAXPOWER;
-    public static ForgeConfigSpec.IntValue COPYPASTEGADGET_COST;
-    public static ForgeConfigSpec.IntValue DESTRUCTIONGADGET_MAXPOWER;
-    public static ForgeConfigSpec.IntValue DESTRUCTIONGADGET_COST;
+    public static ForgeConfigSpec COMMON_SPEC;
+
+    public static ForgeConfigSpec.LongValue BUILDINGGADGET_MAXPOWER;
+    public static ForgeConfigSpec.LongValue BUILDINGGADGET_COST;
+    public static ForgeConfigSpec.IntValue BUILDINGGADGET_TIER;
+
+    public static ForgeConfigSpec.LongValue EXCHANGINGGADGET_MAXPOWER;
+    public static ForgeConfigSpec.LongValue EXCHANGINGGADGET_COST;
+    public static ForgeConfigSpec.IntValue EXCHANGINGGADGET_TIER;
+
+    public static ForgeConfigSpec.LongValue CUTPASTEGADGET_MAXPOWER;
+    public static ForgeConfigSpec.LongValue CUTPASTEGADGET_NEWCOST;
+    public static ForgeConfigSpec.IntValue CUTPASTEGADGET_TIER;
+
+    public static ForgeConfigSpec.LongValue COPYPASTEGADGET_MAXPOWER;
+    public static ForgeConfigSpec.LongValue COPYPASTEGADGET_COST;
+    public static ForgeConfigSpec.IntValue COPYPASTEGADGET_TIER;
+
+    public static ForgeConfigSpec.LongValue DESTRUCTIONGADGET_MAXPOWER;
+    public static ForgeConfigSpec.LongValue DESTRUCTIONGADGET_COST;
+    public static ForgeConfigSpec.IntValue DESTRUCTIONGADGET_TIER;
 
     public static ForgeConfigSpec.IntValue RAYTRACE_RANGE;
 
     public static void register() {
-        //registerServerConfigs();
-        registerCommonConfigs();
-        //registerClientConfigs();
-    }
-
-    private static void registerClientConfigs() {
-        //PowergenConfig.registerClientConfig(CLIENT_BUILDER);
-        //ManaConfig.registerClientConfig(CLIENT_BUILDER);
-        ModLoadingContext.get().registerConfig(ModConfig.Type.CLIENT, CLIENT_BUILDER.build());
-    }
-
-    private static void registerCommonConfigs() {
         COMMON_BUILDER.comment("General settings").push(CATEGORY_GENERAL);
         generalConfig();
         COMMON_BUILDER.pop();
 
-        COMMON_BUILDER.comment("Power settings").push(CATEGORY_POWER);
+        COMMON_BUILDER.comment("EU Power settings").push(CATEGORY_POWER);
         powerConfig();
         COMMON_BUILDER.pop();
 
-        ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, COMMON_BUILDER.build());
+        COMMON_SPEC = COMMON_BUILDER.build();
+        ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, COMMON_SPEC);
     }
 
-    private static void registerServerConfigs() {
-        //GeneratorConfig.registerServerConfig(SERVER_BUILDER);
-        //PowergenConfig.registerServerConfig(SERVER_BUILDER);
-        ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, SERVER_BUILDER.build());
+    public static boolean isLoaded() {
+        return COMMON_SPEC != null && COMMON_SPEC.isLoaded();
     }
 
     private static void generalConfig() {
         RAYTRACE_RANGE = COMMON_BUILDER.comment("Maximum distance you can build at")
-                .defineInRange("rayTraceRange", 32, 1, 64);
+                .defineInRange("rayTraceRange", 64, 1, 128);
     }
 
     private static void powerConfig() {
         COMMON_BUILDER.comment("Building Gadget").push(SUBCATEGORY_BUILDINGGADGET);
-        BUILDINGGADGET_MAXPOWER = COMMON_BUILDER.comment("Maximum power for the Building Gadget")
-                .defineInRange("maxPower", 500000, 0, Integer.MAX_VALUE);
-        BUILDINGGADGET_COST = COMMON_BUILDER.comment("Base cost per block placed")
-                .defineInRange("baseCost", 50, 0, Integer.MAX_VALUE);
+        BUILDINGGADGET_MAXPOWER = COMMON_BUILDER.comment("Maximum EU capacity for the Building Gadget")
+                .defineInRange("maxPowerEU", 4_000_000L, 0L, Long.MAX_VALUE);
+        BUILDINGGADGET_COST = COMMON_BUILDER.comment("Base EU cost per block placed")
+                .defineInRange("baseCostEU", 64L, 0L, Long.MAX_VALUE);
+        BUILDINGGADGET_TIER = COMMON_BUILDER.comment("GregTech voltage tier (0=ULV..14=MAX)")
+                .defineInRange("tier", GTValues.HV, GTValues.ULV, GTValues.MAX);
         COMMON_BUILDER.pop();
 
         COMMON_BUILDER.comment("Exchanging Gadget").push(SUBCATEGORY_EXCHANGINGGADGET);
-        EXCHANGINGGADGET_MAXPOWER = COMMON_BUILDER.comment("Maximum power for the Exchanging Gadget")
-                .defineInRange("maxPower", 500000, 0, Integer.MAX_VALUE);
-        EXCHANGINGGADGET_COST = COMMON_BUILDER.comment("Base cost per block exchanged")
-                .defineInRange("baseCost", 100, 0, Integer.MAX_VALUE);
+        EXCHANGINGGADGET_MAXPOWER = COMMON_BUILDER.comment("Maximum EU capacity for the Exchanging Gadget")
+                .defineInRange("maxPowerEU", 4_000_000L, 0L, Long.MAX_VALUE);
+        EXCHANGINGGADGET_COST = COMMON_BUILDER.comment("Base EU cost per block exchanged")
+                .defineInRange("baseCostEU", 128L, 0L, Long.MAX_VALUE);
+        EXCHANGINGGADGET_TIER = COMMON_BUILDER.comment("GregTech voltage tier (0=ULV..14=MAX)")
+                .defineInRange("tier", GTValues.HV, GTValues.ULV, GTValues.MAX);
         COMMON_BUILDER.pop();
 
-        //Todo: Cleanup in 1.21
         COMMON_BUILDER.comment("Cut Paste Gadget").push(SUBCATEGORY_CUTPASTEGADGET);
-        CUTPASTEGADGET_MAXPOWER = COMMON_BUILDER.comment("Maximum power for the Cut and Paste Gadget")
-                .defineInRange("maxPower", 5000000, 0, Integer.MAX_VALUE);
-        CUTPASTEGADGET_COST = COMMON_BUILDER.comment("(LEGACY) NO LONGER USED")
-                .defineInRange("baseCost", 200, 0, Integer.MAX_VALUE);
-        CUTPASTEGADGET_NEWCOST = COMMON_BUILDER.comment("Base cost per block - Checked during CUT, Charged during PASTE")
-                .defineInRange("baseCostNew", 50, 0, Integer.MAX_VALUE);
+        CUTPASTEGADGET_MAXPOWER = COMMON_BUILDER.comment("Maximum EU capacity for the Cut and Paste Gadget")
+                .defineInRange("maxPowerEU", 64_000_000L, 0L, Long.MAX_VALUE);
+        CUTPASTEGADGET_NEWCOST = COMMON_BUILDER.comment("Base EU cost per block - Checked during CUT, Charged during PASTE")
+                .defineInRange("baseCostEU", 256L, 0L, Long.MAX_VALUE);
+        CUTPASTEGADGET_TIER = COMMON_BUILDER.comment("GregTech voltage tier (0=ULV..14=MAX)")
+                .defineInRange("tier", GTValues.IV, GTValues.ULV, GTValues.MAX);
         COMMON_BUILDER.pop();
 
         COMMON_BUILDER.comment("Copy Paste Gadget").push(SUBCATEGORY_COPYPASTEGADGET);
-        COPYPASTEGADGET_MAXPOWER = COMMON_BUILDER.comment("Maximum power for the Copy and Paste Gadget")
-                .defineInRange("maxPower", 1000000, 0, Integer.MAX_VALUE);
-        COPYPASTEGADGET_COST = COMMON_BUILDER.comment("Base cost per block Paste (Copy is Free)")
-                .defineInRange("baseCost", 50, 0, Integer.MAX_VALUE);
+        COPYPASTEGADGET_MAXPOWER = COMMON_BUILDER.comment("Maximum EU capacity for the Copy and Paste Gadget")
+                .defineInRange("maxPowerEU", 16_000_000L, 0L, Long.MAX_VALUE);
+        COPYPASTEGADGET_COST = COMMON_BUILDER.comment("Base EU cost per block Paste (Copy is Free)")
+                .defineInRange("baseCostEU", 128L, 0L, Long.MAX_VALUE);
+        COPYPASTEGADGET_TIER = COMMON_BUILDER.comment("GregTech voltage tier (0=ULV..14=MAX)")
+                .defineInRange("tier", GTValues.EV, GTValues.ULV, GTValues.MAX);
         COMMON_BUILDER.pop();
 
         COMMON_BUILDER.comment("Destruction Gadget").push(SUBCATEGORY_DESTRUCTIONGADGET);
-        DESTRUCTIONGADGET_MAXPOWER = COMMON_BUILDER.comment("Maximum power for the Destruction Gadget")
-                .defineInRange("maxPower", 1000000, 0, Integer.MAX_VALUE);
-        DESTRUCTIONGADGET_COST = COMMON_BUILDER.comment("Base cost per block Destroyed")
-                .defineInRange("baseCost", 200, 0, Integer.MAX_VALUE);
+        DESTRUCTIONGADGET_MAXPOWER = COMMON_BUILDER.comment("Maximum EU capacity for the Destruction Gadget")
+                .defineInRange("maxPowerEU", 16_000_000L, 0L, Long.MAX_VALUE);
+        DESTRUCTIONGADGET_COST = COMMON_BUILDER.comment("Base EU cost per block Destroyed")
+                .defineInRange("baseCostEU", 256L, 0L, Long.MAX_VALUE);
+        DESTRUCTIONGADGET_TIER = COMMON_BUILDER.comment("GregTech voltage tier (0=ULV..14=MAX)")
+                .defineInRange("tier", GTValues.EV, GTValues.ULV, GTValues.MAX);
         COMMON_BUILDER.pop();
     }
-
-    private static void buildingGadgetConfig() {
-
-    }
-
-    private static void clientConfig() {
-
-    }
-
-    private static void serverConfig() {
-
-    }
-
 }

@@ -344,8 +344,8 @@ public class VBORenderer {
 
             ItemStack findStack = GadgetUtils.getItemForBlock(renderBlockState, player.level(), BlockPos.ZERO, player);
             int availableItems = BuildingUtils.countItemStacks(player, findStack);
-            int energyStored = BuildingUtils.getEnergyStored(gadget);
-            int energyCost = BuildingUtils.getEnergyCost(gadget);
+            long energyStored = BuildingUtils.getEnergyStored(gadget);
+            long energyCost = BuildingUtils.getEnergyCost(gadget);
             for (StatePos statePos : buildList) {
                 if (availableItems <= 0 || energyStored < energyCost) {
                     matrix.pushPose();
