@@ -2,7 +2,7 @@
   "name": "替换工具",
   "sortnum": 2,
   "category": "buildinggadgets2:gadgets",
-  "icon": "buildinggadgets2:gadget_exchanging{energy:500000}",
+  "icon": "buildinggadgets2:matter_manipulator",
   "pages": [
     {
       "type": "patchouli:text",

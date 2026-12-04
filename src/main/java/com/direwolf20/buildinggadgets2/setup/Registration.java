@@ -55,6 +55,12 @@ public class Registration {
 
     //Items
     public static final RegistryObject<Item> Matter_Manipulator = ITEMS.register("matter_manipulator", MatterManipulatorItem::new);
+    // Binary-compatible aliases for downstream mods (e.g. GTOCore) referencing legacy gadget fields.
+    public static final RegistryObject<Item> Building_Gadget = Matter_Manipulator;
+    public static final RegistryObject<Item> Exchanging_Gadget = Matter_Manipulator;
+    public static final RegistryObject<Item> CopyPaste_Gadget = Matter_Manipulator;
+    public static final RegistryObject<Item> CutPaste_Gadget = Matter_Manipulator;
+    public static final RegistryObject<Item> Destruction_Gadget = Matter_Manipulator;
     public static final RegistryObject<Item> Template = ITEMS.register("template", TemplateItem::new);
     public static final RegistryObject<Item> Redprint = ITEMS.register("redprint", Redprint::new);
 

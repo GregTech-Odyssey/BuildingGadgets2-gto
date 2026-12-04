@@ -6,12 +6,15 @@ import com.direwolf20.buildinggadgets2.setup.Config;
 import com.direwolf20.buildinggadgets2.setup.ModSetup;
 import com.direwolf20.buildinggadgets2.setup.Registration;
 import com.mojang.logging.LogUtils;
+import net.minecraft.world.item.Item;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
+import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraftforge.registries.MissingMappingsEvent;
 import org.slf4j.Logger;
 
 @Mod(BuildingGadgets2.MODID)
@@ -31,6 +34,19 @@ public class BuildingGadgets2 {
         DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> modEventBus.addListener(ClientSetup::init));
 
         MinecraftForge.EVENT_BUS.addListener(BuildingGadgets2Commands::registerCommands);
+        MinecraftForge.EVENT_BUS.addListener(BuildingGadgets2::onMissingMappings);
+    }
 
+    private static void onMissingMappings(MissingMappingsEvent event) {
+        var mappings = event.getMappings(ForgeRegistries.Keys.ITEMS, MODID);
+        if (mappings.isEmpty()) return;
+        Item manipulator = Registration.Matter_Manipulator.get();
+        for (var mapping : mappings) {
+            switch (mapping.getKey().getPath()) {
+                case "gadget_building", "gadget_exchanging", "gadget_copy_paste",
+                        "gadget_cut_paste", "gadget_destruction" -> mapping.remap(manipulator);
+                default -> {}
+            }
+        }
     }
 }

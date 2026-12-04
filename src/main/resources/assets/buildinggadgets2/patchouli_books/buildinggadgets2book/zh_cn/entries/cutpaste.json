@@ -2,7 +2,7 @@
   "name": "剪切工具",
   "sortnum": 4,
   "category": "buildinggadgets2:gadgets",
-  "icon": "buildinggadgets2:gadget_cut_paste{energy:50000000}",
+  "icon": "buildinggadgets2:matter_manipulator",
   "pages": [
     {
       "type": "patchouli:text",
