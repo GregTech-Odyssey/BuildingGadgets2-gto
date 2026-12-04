@@ -39,4 +39,4 @@ $env:JAVA_HOME = 'C:\Program Files\Java\jdk-21.0.10'
 ## 致谢 / Credits
 
 - 上游原版 Mod：[Direwolf20-MC/BuildingGadgets2](https://github.com/Direwolf20-MC/BuildingGadgets2)（MIT License）
-- 设计参考：GTNH Matter Manipulator 与 [Raishxn/ModernManipulator](https://github.com/Raishxn/ModernManipulator)
+
