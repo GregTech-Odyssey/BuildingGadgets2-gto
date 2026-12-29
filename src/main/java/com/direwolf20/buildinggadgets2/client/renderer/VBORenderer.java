@@ -39,25 +39,21 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 public class VBORenderer {
     private static ArrayList<StatePos> statePosCache;
-    private static ArrayList<StatePos> nonModelCache = new ArrayList<>();
+    private static final ArrayList<StatePos> nonModelCache = new ArrayList<>();
     private static int sortCounter = 0;
     private static GadgetTarget lastTarget;
     private static boolean lastIsExchanging;
-    //public static UUID gadgetUUIDCache = UUID.randomUUID(); //The Unique ID of the gadget who's data we're caching. If this differs, it means the player swapped to another gadget
-    public static UUID copyPasteUUIDCache = UUID.randomUUID(); //A unique ID of the copy/paste, which we'll use to determine if we need to request an update from the server Its initialized as random to avoid having to null check it
+    private static UUID copyPasteUUIDCache;
 
     private static FakeRenderingWorld fakeRenderingWorld;
 
     //Cached SortStates used for re-sorting every so often
-    private static final Map<RenderType, BufferBuilder.SortState> sortStates = new HashMap<>();
-    //A map of RenderType -> DireBufferBuilder, so we can draw the different render types in proper order later
-    private static final Map<RenderType, DireBufferBuilder> builders = RenderType.chunkBufferLayers().stream().collect(Collectors.toMap((renderType) -> renderType, (type) -> new DireBufferBuilder(type.bufferSize())));
-    //A map of RenderType -> Vertex Buffer to buffer the different render types.
-    private static final Map<RenderType, VertexBuffer> vertexBuffers = RenderType.chunkBufferLayers().stream().collect(Collectors.toMap((renderType) -> renderType, (type) -> new VertexBuffer(VertexBuffer.Usage.STATIC)));
+    private static final HashMap<RenderType, BufferBuilder.SortState> sortStates = new HashMap<>();
+    private static final HashMap<RenderType, DireBufferBuilder> builders = new HashMap<>();
+    private static final HashMap<RenderType, VertexBuffer> vertexBuffers = new HashMap<>();
 
     //Get the buffer from the map, and ensure its building
     public static DireBufferBuilder getBuffer(RenderType renderType) {
@@ -68,10 +64,17 @@ public class VBORenderer {
         return buffer;
     }
 
-    public static void clearBuffers() { //Prevents leaks
-        for (Map.Entry<RenderType, VertexBuffer> entry : vertexBuffers.entrySet()) {
-            entry.getValue().close();
-        }
+    public static void clearBuffers() {
+        fakeRenderingWorld = null;
+        statePosCache = null;
+        nonModelCache.clear();
+        sortStates.clear();
+        sortCounter = 0;
+        lastTarget = null;
+        lastIsExchanging = false;
+        copyPasteUUIDCache = null;
+        for (var buffer : vertexBuffers.values()) buffer.close();
+        vertexBuffers.clear();
     }
 
     //Start rendering - this is the most expensive part, so we render it, then cache it, and draw it over and over (much cheaper)
@@ -125,7 +128,7 @@ public class VBORenderer {
             lastTarget = target;
             lastIsExchanging = mode.isExchanging;
             statePosCache = buildList;
-            copyPasteUUIDCache = UUID.randomUUID(); //In case theres an existing copy/Paste render saved, nullify it
+            copyPasteUUIDCache = null;
             return true;
         } else if (MatterManipulatorItem.isCopyPaste(gadget) || MatterManipulatorItem.isCutPaste(gadget)) {
             renderPos = renderPos.above().offset(GadgetNBT.getRelativePaste(gadget));
@@ -134,7 +137,7 @@ public class VBORenderer {
                     return false; //If not up to date, we need to return false, since theres no need to regen the render if its out of date! We'll check again next draw frame
                 }
                 UUID BG2ClientUUID = BG2DataClient.getCopyUUID(gadgetUUID);
-                if (!modeStateChanged && BG2ClientUUID != null && copyPasteUUIDCache.equals(BG2ClientUUID)) //If the cache this class has matches the client cache for this gadget, no need to rebuild
+                if (!modeStateChanged && BG2ClientUUID != null && BG2ClientUUID.equals(copyPasteUUIDCache))
                     return false;
                 //If we get here, the copy paste we have stored here differs from whats in the client AND the client is up to date, so rebuild!
                 lastTarget = target;
@@ -155,7 +158,17 @@ public class VBORenderer {
     public static void generateRender(Level level, BlockPos renderPos, ItemStack gadget, float transparency, ArrayList<StatePos> statePosCache, Map<RenderType, VertexBuffer> vertexBuffers) {
         boolean isWorldPreview = vertexBuffers == VBORenderer.vertexBuffers;
         boolean isExchanging = gadget.getItem() instanceof BaseGadget && GadgetNBT.getMode(gadget).isExchanging;
-        if (statePosCache == null || statePosCache.isEmpty()) return;
+        if (statePosCache == null || statePosCache.isEmpty()) {
+            if (isWorldPreview) clearBuffers();
+            return;
+        }
+        // 卸载回调也可能是首次访问。只在实际生成预览时分配渲染资源，构建器跨世界复用。
+        if (builders.isEmpty()) {
+            for (var type : RenderType.chunkBufferLayers()) builders.put(type, new DireBufferBuilder(type.bufferSize()));
+        }
+        if (isWorldPreview && vertexBuffers.isEmpty()) {
+            for (var type : RenderType.chunkBufferLayers()) vertexBuffers.put(type, new VertexBuffer(VertexBuffer.Usage.STATIC));
+        }
         FakeRenderingWorld renderWorld = new FakeRenderingWorld(level, statePosCache, renderPos);
         if (isWorldPreview) {
             fakeRenderingWorld = renderWorld;
@@ -274,7 +287,7 @@ public class VBORenderer {
 
     //Draw what we've cached
     public static void drawRender(RenderLevelStageEvent evt, Player player, ItemStack gadget) {
-        if (vertexBuffers == null || statePosCache == null) {
+        if (statePosCache == null) {
             return;
         }
         MultiBufferSource.BufferSource buffersource = Minecraft.getInstance().renderBuffers().bufferSource();
@@ -298,7 +311,7 @@ public class VBORenderer {
             if (mode.getId().getPath().equals("copy") || mode.getId().getPath().equals("cut")) {
                 return; //This is handlded above
             }
-            if (!GadgetNBT.hasCopyUUID(gadget) || !copyPasteUUIDCache.equals(GadgetNBT.getCopyUUID(gadget)))
+            if (!GadgetNBT.hasCopyUUID(gadget) || !GadgetNBT.getCopyUUID(gadget).equals(copyPasteUUIDCache))
                 return;
             renderPos = renderPos.above().offset(GadgetNBT.getRelativePaste(gadget));
         }

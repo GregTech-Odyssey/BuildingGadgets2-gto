@@ -24,6 +24,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.fluids.FluidStack;
 
 import java.util.*;
@@ -34,6 +35,11 @@ import static com.direwolf20.buildinggadgets2.util.BuildingUtils.*;
 public class ServerTickHandler {
 
     public static final HashMap<UUID, ServerBuildList> buildMap = new HashMap<>();
+
+    public static void onServerStopped(ServerStoppedEvent event) {
+        // 中断的剪切粘贴仍需存档里的进度，不能按施工完成结算。
+        buildMap.clear();
+    }
 
     public static void handleTickEndEvent(TickEvent.ServerTickEvent event) {
         if (event.phase != TickEvent.Phase.END || buildMap.isEmpty()) return;

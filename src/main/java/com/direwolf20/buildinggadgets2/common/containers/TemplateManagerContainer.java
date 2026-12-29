@@ -2,8 +2,11 @@ package com.direwolf20.buildinggadgets2.common.containers;
 
 import com.direwolf20.buildinggadgets2.BuildingGadgets2;
 import com.direwolf20.buildinggadgets2.common.blockentities.TemplateManagerBE;
+import com.direwolf20.buildinggadgets2.common.network.packets.PacketSendPasteBatches;
 import com.direwolf20.buildinggadgets2.setup.Registration;
+import com.direwolf20.buildinggadgets2.util.datatypes.PasteData;
 import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -15,6 +18,7 @@ import net.minecraftforge.items.IItemHandler;
 import net.minecraftforge.items.SlotItemHandler;
 
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 import java.util.Objects;
 
 public class TemplateManagerContainer extends BaseContainer {
@@ -22,6 +26,7 @@ public class TemplateManagerContainer extends BaseContainer {
     public static final String TEXTURE_LOC_SLOT_TEMPLATE = BuildingGadgets2.MODID + ":gui/slot_template";
     public static final int SLOTS = 2;
     private TemplateManagerBE be;
+    private final PasteData pendingPaste = new PasteData();
 
     public TemplateManagerContainer(int windowId, Inventory playerInventory, FriendlyByteBuf extraData) {
         super(Registration.TemplateManager_Container.get(), windowId);
@@ -43,6 +48,23 @@ public class TemplateManagerContainer extends BaseContainer {
     @Override
     public boolean stillValid(Player playerIn) {
         return stillValid(ContainerLevelAccess.create(be.getLevel(), be.getBlockPos()), playerIn, Registration.TemplateManager.get());
+    }
+
+    @Nullable
+    public CompoundTag acceptPasteChunk(PacketSendPasteBatches packet) {
+        return pendingPaste.accept(packet, getSlot(1).getItem(), be.getLevel().getGameTime());
+    }
+
+    @Override
+    public void broadcastChanges() {
+        if (pendingPaste.isPending()) pendingPaste.expire(getSlot(1).getItem(), be.getLevel().getGameTime());
+        super.broadcastChanges();
+    }
+
+    @Override
+    public void removed(Player player) {
+        pendingPaste.clear();
+        super.removed(player);
     }
 
     private void addOwnSlots() {
