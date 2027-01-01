@@ -5,9 +5,11 @@ import com.direwolf20.buildinggadgets2.common.network.PacketHandler;
 import com.direwolf20.buildinggadgets2.common.worlddata.BG2Data;
 import com.direwolf20.buildinggadgets2.setup.Registration;
 import com.direwolf20.buildinggadgets2.util.GadgetNBT;
+import com.direwolf20.buildinggadgets2.util.datatypes.PasteData;
 import com.direwolf20.buildinggadgets2.util.datatypes.StatePos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -45,27 +47,35 @@ public record PacketSendPasteBatches(UUID copyUUID, int numberOfPackets, int pos
 
             if (!(sender.containerMenu instanceof TemplateManagerContainer container)) return;
             CompoundTag assembledTag = container.acceptPasteChunk(message);
-            if (assembledTag == null) return;
-            ArrayList<StatePos> buildList = BG2Data.statePosListFromNBTMapArray(assembledTag);
-            if (buildList.isEmpty()) return;
-
-            ItemStack templateStack = container.getSlot(1).getItem();
-            if (templateStack.is(Items.PAPER)) {
-                container.setItem(1, container.getStateId(), new ItemStack(Registration.Template.get()));
-                templateStack = container.getSlot(1).getItem();
-            }
-
-            BG2Data bg2Data = BG2Data.get(Objects.requireNonNull(sender.level().getServer()).overworld());
-            UUID templateUUID = GadgetNBT.getUUID(templateStack);
-            bg2Data.addToCopyPaste(templateUUID, buildList);
-            bg2Data.getTEMap(templateUUID);
-            GadgetNBT.setCopyUUID(templateStack, message.copyUUID);
-
-            //Update the client - Yes - even though this came from the client!! This is to make sure the server sanity checked the blocks list
-            CompoundTag tag = bg2Data.getCopyPasteListAsNBTMap(templateUUID, false);
-            PacketHandler.sendTo(new PacketSendCopyData(templateUUID, message.copyUUID, tag), sender);
+            if (assembledTag != null) importTemplate(sender, container, assembledTag, message.copyUUID);
         });
 
         context.get().setPacketHandled(true);
+    }
+
+    static void importTemplate(ServerPlayer sender, TemplateManagerContainer container, CompoundTag assembledTag, UUID copyUUID) {
+        ItemStack templateStack = container.getSlot(1).getItem();
+        if (templateStack.isEmpty()) return;
+        if (!PasteData.isValidTemplate(assembledTag)) {
+            sender.displayClientMessage(Component.translatable("buildinggadgets2.screen.invalidjson"), true);
+            return;
+        }
+        ArrayList<StatePos> buildList = BG2Data.statePosListFromNBTMapArray(assembledTag);
+        if (buildList.isEmpty()) return;
+
+        if (templateStack.is(Items.PAPER)) {
+            container.setItem(1, container.getStateId(), new ItemStack(Registration.Template.get()));
+            templateStack = container.getSlot(1).getItem();
+        }
+
+        BG2Data bg2Data = BG2Data.get(Objects.requireNonNull(sender.level().getServer()).overworld());
+        UUID templateUUID = GadgetNBT.getUUID(templateStack);
+        bg2Data.addToCopyPaste(templateUUID, buildList);
+        bg2Data.getTEMap(templateUUID);
+        GadgetNBT.setCopyUUID(templateStack, copyUUID);
+
+        //Update the client - Yes - even though this came from the client!! This is to make sure the server sanity checked the blocks list
+        CompoundTag tag = bg2Data.getCopyPasteListAsNBTMap(templateUUID, false);
+        PacketHandler.sendTo(new PacketSendCopyData(templateUUID, copyUUID, tag), sender);
     }
 }

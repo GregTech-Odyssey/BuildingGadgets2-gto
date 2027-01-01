@@ -3,7 +3,10 @@ package com.direwolf20.buildinggadgets2.util.datatypes;
 import com.direwolf20.buildinggadgets2.common.network.PacketHandler;
 import com.direwolf20.buildinggadgets2.common.network.packets.PacketSendPasteBatches;
 import io.netty.buffer.Unpooled;
+import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtUtils;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.item.ItemStack;
 
@@ -69,10 +72,45 @@ public final class PasteData {
         clear();
         var buffer = new FriendlyByteBuf(Unpooled.wrappedBuffer(count, complete));
         try {
-            return buffer.readNbt();
+            return readTemplate(buffer);
         } finally {
             buffer.release();
         }
+    }
+
+    public static CompoundTag readTemplate(FriendlyByteBuf buffer) {
+        // 空标签表示已收齐但无法导入，和等待后续分片的 null 区分。
+        try {
+            CompoundTag tag = buffer.readNbt();
+            return tag == null ? new CompoundTag() : tag;
+        } catch (RuntimeException invalidNbt) {
+            // Forge 按解码后的内存占用计量，编码长度合规的模板也可能超限。
+            return new CompoundTag();
+        }
+    }
+
+    public static boolean isValidTemplate(CompoundTag tag) {
+        if (!hasCoordinates(tag.getCompound("startpos")) || !hasCoordinates(tag.getCompound("endpos"))) return false;
+        BlockPos start = NbtUtils.readBlockPos(tag.getCompound("startpos"));
+        BlockPos end = NbtUtils.readBlockPos(tag.getCompound("endpos"));
+        int[] states = tag.getIntArray("statelist");
+        long width = Math.abs((long) start.getX() - end.getX()) + 1;
+        long height = Math.abs((long) start.getY() - end.getY()) + 1;
+        long depth = Math.abs((long) start.getZ() - end.getZ()) + 1;
+        if (width > states.length || width * height > states.length || width * height * depth != states.length) return false;
+        var palette = tag.getList("blockstatemap", Tag.TAG_COMPOUND);
+        int paletteSize = palette.size();
+        for (int i = 0; i < paletteSize; i++) {
+            if (palette.getCompound(i).getString("Name").isEmpty()) return false;
+        }
+        for (int state : states) {
+            if (state < 0 || state >= paletteSize) return false;
+        }
+        return true;
+    }
+
+    private static boolean hasCoordinates(CompoundTag pos) {
+        return pos.contains("X", Tag.TAG_INT) && pos.contains("Y", Tag.TAG_INT) && pos.contains("Z", Tag.TAG_INT);
     }
 
     public static boolean sendCompoundTag(CompoundTag tag) {
