@@ -36,8 +36,13 @@ public class PacketSendCopyData {
 
     public static class Handler {
         public static void handle(PacketSendCopyData msg, Supplier<NetworkEvent.Context> ctx) {
-            ctx.get().enqueueWork(() -> DistExecutor.runWhenOn(Dist.CLIENT, () -> () -> clientPacketHandler(msg)));
-            ctx.get().setPacketHandled(true);
+            var context = ctx.get();
+            context.enqueueWork(() -> {
+                if (context.getNetworkManager().isConnected()) {
+                    DistExecutor.runWhenOn(Dist.CLIENT, () -> () -> clientPacketHandler(msg));
+                }
+            });
+            context.setPacketHandled(true);
         }
     }
 

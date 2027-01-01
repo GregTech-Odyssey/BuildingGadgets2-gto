@@ -76,10 +76,9 @@ public class TemplateManagerGUI extends AbstractContainerScreen<TemplateManagerC
     private Button buttonSave, buttonLoad, buttonCopy, buttonPaste, buttonToggleViewport;
 
     private int renderSlot = 0;
-    public static UUID gadgetUUID = UUID.randomUUID(); //Cached version of whatevers in slot 0
-    public static UUID templateUUID = UUID.randomUUID(); //Cached version of whatevers in slot 1
-    public static UUID copyPasteUUIDCache = UUID.randomUUID(); //A unique ID of the copy/paste, which we'll use to determine if we need to request an update from the server Its initialized as random to avoid having to null check it
-    private static ArrayList<StatePos> statePosCache;
+    private UUID gadgetUUID;
+    private UUID templateUUID;
+    private UUID copyPasteUUIDCache;
 
     private final TemplateManagerBE be;
     private final TemplateManagerContainer container;
@@ -173,8 +172,7 @@ public class TemplateManagerGUI extends AbstractContainerScreen<TemplateManagerC
         ItemStack gadget = container.getSlot(renderSlot).getItem();
         UUID gadgetUUID = GadgetNBT.getUUID(gadget);
         if (gadget.isEmpty() || !(gadget.getItem() instanceof MatterManipulatorItem || gadget.getItem() instanceof TemplateItem || gadget.getItem() instanceof Redprint)) {
-            //vertexBuffers = null; //Clear vertex buffers when player removes item from the slot we're rendering
-            copyPasteUUIDCache = UUID.randomUUID(); //Randomize the cached UUID so it rebuilds for next time
+            copyPasteUUIDCache = null;
             resetViewport();
             scrollingList.setTemplateItem(gadget);
             return false;
@@ -183,11 +181,11 @@ public class TemplateManagerGUI extends AbstractContainerScreen<TemplateManagerC
             return false; //If not up to date, we need to return false, since theres no need to regen the render if its out of date! We'll check again next draw frame
         }
         UUID BG2ClientUUID = BG2DataClient.getCopyUUID(gadgetUUID);
-        if (BG2ClientUUID != null && copyPasteUUIDCache.equals(BG2ClientUUID)) //If the cache this class has matches the client cache for this gadget, no need to rebuild
+        if (BG2ClientUUID != null && BG2ClientUUID.equals(copyPasteUUIDCache))
             return false;
         //If we get here, the copy paste we have stored here differs from whats in the client AND the client is up to date, so rebuild!
         copyPasteUUIDCache = BG2ClientUUID; //Cache the new copyPasteUUID for next cycle
-        statePosCache = BG2DataClient.getLookupFromUUID(gadgetUUID);
+        var statePosCache = BG2DataClient.getLookupFromUUID(gadgetUUID);
         VBORenderer.generateRender(getMinecraft().level, BlockPos.ZERO, gadget, 1f, statePosCache, vertexBuffers);
         scrollingList.setTemplateItem(gadget);
         return true; //Need a render update!
@@ -526,7 +524,9 @@ public class TemplateManagerGUI extends AbstractContainerScreen<TemplateManagerC
         if (statePosArrayList.isEmpty())
             return;
         CompoundTag serverTag = BG2Data.statePosListToNBTMapArray(statePosArrayList);
-        PasteData.sendCompoundTag(serverTag);
+        if (!PasteData.sendCompoundTag(serverTag)) {
+            getMinecraft().player.displayClientMessage(Component.translatable("buildinggadgets2.screen.invalidjson"), true);
+        }
     }
 
     //TODO WIP

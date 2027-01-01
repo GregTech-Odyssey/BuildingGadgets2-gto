@@ -5,12 +5,16 @@ import com.direwolf20.buildinggadgets2.client.KeyBindings;
 import com.direwolf20.buildinggadgets2.client.blockentityrenders.RenderBlockBER;
 import com.direwolf20.buildinggadgets2.client.events.EventKeyInput;
 import com.direwolf20.buildinggadgets2.client.events.RenderLevelLast;
+import com.direwolf20.buildinggadgets2.client.renderer.VBORenderer;
 import com.direwolf20.buildinggadgets2.client.screen.TemplateManagerGUI;
+import com.direwolf20.buildinggadgets2.common.worlddata.BG2DataClient;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.MenuScreens;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.EntityRenderersEvent;
 import net.minecraftforge.client.event.RegisterClientTooltipComponentFactoriesEvent;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.level.LevelEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -22,6 +26,7 @@ public class ClientSetup {
     public static void init(final FMLClientSetupEvent event) {
         IEventBus modEventBus = FMLJavaModLoadingContext.get().getModEventBus();
         MinecraftForge.EVENT_BUS.addListener(KeyBindings::onClientInput);
+        MinecraftForge.EVENT_BUS.addListener(ClientSetup::onLevelUnload);
 
         //Register Custom Tooltips
         //MinecraftForgeClient.registerTooltipComponentFactory(EventTooltip.CopyPasteTooltipComponent.Data.class, EventTooltip.CopyPasteTooltipComponent::new);
@@ -49,6 +54,12 @@ public class ClientSetup {
                         return (int) BaseCard.getTransferMode(stack);
                     });
         });*/
+    }
+
+    private static void onLevelUnload(LevelEvent.Unload event) {
+        if (!event.getLevel().isClientSide() || event.getLevel() != Minecraft.getInstance().level) return;
+        BG2DataClient.clear();
+        VBORenderer.clearBuffers();
     }
 
     @SubscribeEvent

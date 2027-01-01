@@ -24,6 +24,7 @@ public class ModSetup {
     public static void init(final FMLCommonSetupEvent event) {
         PacketHandler.register();
         MinecraftForge.EVENT_BUS.addListener(ServerTickHandler::handleTickEndEvent);
+        MinecraftForge.EVENT_BUS.addListener(ServerTickHandler::onServerStopped);
         AE2Methods.registerItems();
     }
 
